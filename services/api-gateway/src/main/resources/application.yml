@@ -1,8 +1,71 @@
+server:
+  port: 8080
+
 spring:
   application:
     name: api-gateway
   config:
-    import: "configserver:http://localhost:8888"
+    import: "optional:configserver:${CONFIG_SERVER_URL:http://localhost:8888}"
   cloud:
     config:
       label: main
+    gateway:
+      server:
+        webflux:
+          # §8.1: Never automatically expose every service registered in Eureka
+          discovery:
+            locator:
+              enabled: false
+          globalcors:
+            cors-configurations:
+              '[/**]':
+                allowedOrigins: "${ALLOWED_ORIGINS:http://localhost:4200}"
+                allowedMethods:
+                  - GET
+                  - POST
+                  - PUT
+                  - DELETE
+                  - OPTIONS
+                allowedHeaders: "*"
+                exposedHeaders:
+                  - Location
+                  - X-Correlation-Id
+          default-filters:
+            - AddResponseHeader=X-Served-By, api-gateway
+          routes:
+            - id: customer-service
+              uri: lb://customer-service
+              predicates:
+                - Path=/api/v1/customers/**, /api/v1/config/**
+            - id: event-service-public
+              uri: lb://event-service
+              predicates:
+                - Path=/api/v1/events/**, /api/v1/admin/events/**
+            - id: booking-service
+              uri: lb://booking-service
+              predicates:
+                - Path=/api/v1/bookings/**, /api/v1/me/bookings/**
+            # Demo payments (simulate endpoint is refused by the service when simulation is disabled)
+            - id: payment-service
+              uri: lb://payment-service
+              predicates:
+                - Path=/api/v1/payments/**
+            - id: ticket-service
+              uri: lb://ticket-service
+              predicates:
+                - Path=/api/v1/tickets/**, /api/v1/me/tickets/**
+            # notification-service is intentionally NOT routed: internal observability only (§6.1)
+
+eureka:
+  client:
+    service-url:
+      defaultZone: ${EUREKA_URL:http://localhost:8761/eureka/}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      show-details: never

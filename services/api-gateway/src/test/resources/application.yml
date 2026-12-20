@@ -1,6 +1,8 @@
 spring:
   application:
     name: api-gateway
+  config:
+    import: "optional:configserver:http://localhost:8888"
   cloud:
     config:
       enabled: false
@@ -10,15 +12,29 @@ spring:
           discovery:
             locator:
               enabled: false
+          default-filters:
+            - AddResponseHeader=X-Served-By, api-gateway
           routes:
             - id: customer-service
               uri: lb://customer-service
               predicates:
-                - Path=/api/customers/**
-              filters:
-                - AddResponseHeader=X-Served-By, api-gateway
-  config:
-    import: "optional:configserver:http://localhost:8888"
+                - Path=/api/v1/customers/**
+            - id: event-service
+              uri: lb://event-service
+              predicates:
+                - Path=/api/v1/events/**
+            - id: booking-service
+              uri: lb://booking-service
+              predicates:
+                - Path=/api/v1/bookings/**, /api/v1/me/bookings/**
+            - id: payment-service
+              uri: lb://payment-service
+              predicates:
+                - Path=/api/v1/payments/**
+            - id: ticket-service
+              uri: lb://ticket-service
+              predicates:
+                - Path=/api/v1/tickets/**, /api/v1/me/tickets/**
 
 eureka:
   client:
@@ -28,4 +44,4 @@ management:
   endpoints:
     web:
       exposure:
-        include: health,info,gateway
+        include: health,info
