@@ -27,13 +27,11 @@ import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 
-/**
- * A REAL HTTP exchange: a tiny fake event-service listens on a random port and the real Feign client
- * calls it (no mock). It checks the contract (path and JSON), the 404 handling and, above all,
- * that a slow service is cut off by the read timeout instead of freezing booking-service.
- */
 @SpringBootTest(properties = {
         "eureka.client.enabled=false",
+        "spring.cloud.config.enabled=false",
+        "ticketflow.booking.scheduling.enabled=false",
+        "spring.kafka.listener.auto-startup=false",
         "spring.cloud.openfeign.circuitbreaker.enabled=false",
         "spring.cloud.openfeign.client.config.default.read-timeout=500",
         "spring.cloud.openfeign.client.config.event-service.read-timeout=500"})
@@ -59,13 +57,11 @@ class EventClientContractTest {
         EVENT_SERVICE.stop(0);
     }
 
-    // ---- the fake event-service ----
-
     private static HttpServer startFakeEventService() {
         try {
             HttpServer server = HttpServer.create(new InetSocketAddress("localhost", 0), 0);
-            server.setExecutor(Executors.newCachedThreadPool()); // a slow answer must not block the others
-            server.createContext("/api/events/", EventClientContractTest::handle);
+            server.setExecutor(Executors.newCachedThreadPool());
+            server.createContext("/api/v1/events/", EventClientContractTest::handle);
             server.start();
             return server;
         } catch (IOException e) {
@@ -74,11 +70,11 @@ class EventClientContractTest {
     }
 
     private static void handle(HttpExchange exchange) throws IOException {
-        String id = exchange.getRequestURI().getPath().substring("/api/events/".length());
+        String id = exchange.getRequestURI().getPath().substring("/api/v1/events/".length());
         switch (id) {
             case "1" -> reply(exchange, 200, event(1, "PUBLISHED"));
             case "2" -> reply(exchange, 404, "{\"title\":\"Not Found\",\"status\":404}");
-            case "3" -> { // answers far too late
+            case "3" -> {
                 sleep(2000);
                 reply(exchange, 200, event(3, "PUBLISHED"));
             }
@@ -88,7 +84,6 @@ class EventClientContractTest {
         }
     }
 
-    /** The same JSON shape as event-service's EventResponse, with the fields booking does not use. */
     private static String event(long id, String status) {
         return """
                 {"id":%d,"title":"Jazz night","description":"Live","venue":"Casablanca",
@@ -103,7 +98,7 @@ class EventClientContractTest {
             exchange.sendResponseHeaders(code, bytes.length);
             exchange.getResponseBody().write(bytes);
         } catch (IOException clientGaveUp) {
-            // the caller timed out and closed the connection: expected in the slow-service test
+            // expected in timeout test
         } finally {
             exchange.close();
         }
@@ -116,8 +111,6 @@ class EventClientContractTest {
             Thread.currentThread().interrupt();
         }
     }
-
-    // ---- the contract ----
 
     @Test
     void readsAnEventOfAnotherServiceOverHttp() {
@@ -148,11 +141,9 @@ class EventClientContractTest {
                 .isLessThan(1500);
     }
 
-    // ---- through the whole service ----
-
     @Test
     void bookingWorksEndToEndWithTheRealClient() throws Exception {
-        mockMvc.perform(post("/api/bookings").contentType(MediaType.APPLICATION_JSON)
+        mockMvc.perform(post("/api/v1/bookings").contentType(MediaType.APPLICATION_JSON)
                         .content("{\"eventId\":5,\"customerId\":42,\"quantity\":2}"))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.eventTitle").value("Jazz night"))
@@ -161,12 +152,12 @@ class EventClientContractTest {
 
     @Test
     void aFailingOrSlowEventServiceGives503AndAMissingOneGives404() throws Exception {
-        for (int broken : new int[] {3, 4}) { // 3 = too slow, 4 = HTTP 500
-            mockMvc.perform(post("/api/bookings").contentType(MediaType.APPLICATION_JSON)
+        for (int broken : new int[] {3, 4}) {
+            mockMvc.perform(post("/api/v1/bookings").contentType(MediaType.APPLICATION_JSON)
                             .content("{\"eventId\":" + broken + ",\"customerId\":42,\"quantity\":1}"))
                     .andExpect(status().isServiceUnavailable());
         }
-        mockMvc.perform(post("/api/bookings").contentType(MediaType.APPLICATION_JSON)
+        mockMvc.perform(post("/api/v1/bookings").contentType(MediaType.APPLICATION_JSON)
                         .content("{\"eventId\":2,\"customerId\":42,\"quantity\":1}"))
                 .andExpect(status().isNotFound());
     }

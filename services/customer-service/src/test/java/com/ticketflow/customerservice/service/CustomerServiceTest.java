@@ -9,7 +9,9 @@ import static org.mockito.Mockito.when;
 
 import com.ticketflow.customerservice.dto.CustomerRequest;
 import com.ticketflow.customerservice.entities.Customer;
+import com.ticketflow.customerservice.entities.CustomerStatus;
 import com.ticketflow.customerservice.exceptions.CustomerNotFoundException;
+import com.ticketflow.customerservice.exceptions.CustomerStateException;
 import com.ticketflow.customerservice.exceptions.DuplicateEmailException;
 import com.ticketflow.customerservice.repos.CustomerRepo;
 import java.util.Optional;
@@ -39,6 +41,7 @@ class CustomerServiceTest {
         Customer saved = service.create(request);
 
         assertThat(saved.getEmail()).isEqualTo("john@example.com");
+        assertThat(saved.getStatus()).isEqualTo(CustomerStatus.ACTIVE);
         verify(repo).save(any(Customer.class));
     }
 
@@ -49,6 +52,18 @@ class CustomerServiceTest {
         assertThatThrownBy(() -> service.create(request))
                 .isInstanceOf(DuplicateEmailException.class);
         verify(repo, never()).save(any());
+    }
+
+    @Test
+    void closeAccountPreventsFurtherModification() {
+        Customer customer = new Customer("John", "Doe", "john@example.com", null);
+        when(repo.findById(1L)).thenReturn(Optional.of(customer));
+
+        Customer closed = service.closeAccount(1L);
+        assertThat(closed.getStatus()).isEqualTo(CustomerStatus.CLOSED);
+
+        assertThatThrownBy(() -> service.closeAccount(1L))
+                .isInstanceOf(CustomerStateException.class);
     }
 
     @Test

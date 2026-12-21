@@ -20,16 +20,13 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 
-/**
- * Starts the gateway on a random port and a tiny stub HTTP server standing in for
- * customer-service, so the routing can be tested without running the real service.
- */
 @SpringBootTest(
         webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
         properties = "eureka.client.enabled=false")
 class GatewayRoutingTest {
 
     private static final AtomicReference<String> lastBackendPath = new AtomicReference<>();
+    private static final AtomicReference<String> lastCorrelationHeader = new AtomicReference<>();
     private static final HttpServer backend = startBackend();
 
     private static HttpServer startBackend() {
@@ -37,6 +34,7 @@ class GatewayRoutingTest {
             HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
             server.createContext("/", exchange -> {
                 lastBackendPath.set(exchange.getRequestURI().getPath());
+                lastCorrelationHeader.set(exchange.getRequestHeaders().getFirst("X-Correlation-Id"));
                 byte[] body = "{\"id\":1,\"firstName\":\"Sara\"}".getBytes(StandardCharsets.UTF_8);
                 exchange.getResponseHeaders().add("Content-Type", "application/json");
                 exchange.sendResponseHeaders(200, body.length);
@@ -53,8 +51,13 @@ class GatewayRoutingTest {
 
     @DynamicPropertySource
     static void backendUrl(DynamicPropertyRegistry registry) {
-        registry.add("spring.cloud.discovery.client.simple.instances.customer-service[0].uri",
-                () -> "http://127.0.0.1:" + backend.getAddress().getPort());
+        String url = "http://127.0.0.1:" + backend.getAddress().getPort();
+        registry.add("spring.cloud.discovery.client.simple.instances.customer-service[0].uri", () -> url);
+        registry.add("spring.cloud.discovery.client.simple.instances.event-service[0].uri", () -> url);
+        registry.add("spring.cloud.discovery.client.simple.instances.booking-service[0].uri", () -> url);
+        registry.add("spring.cloud.discovery.client.simple.instances.payment-service[0].uri", () -> url);
+        registry.add("spring.cloud.discovery.client.simple.instances.ticket-service[0].uri", () -> url);
+        registry.add("spring.cloud.discovery.client.simple.instances.notification-service[0].uri", () -> url);
     }
 
     @AfterAll
@@ -75,24 +78,38 @@ class GatewayRoutingTest {
     }
 
     @Test
-    void forwardsCustomerRequestsToTheBackend() throws Exception {
-        HttpResponse<String> response = get("/api/customers/1");
+    void forwardsVersionedCustomerEventAndBookingRoutesAndPropagatesCorrelationId() throws Exception {
+        HttpResponse<String> response = get("/api/v1/customers/1");
 
         assertThat(response.statusCode()).isEqualTo(200);
         assertThat(response.body()).contains("Sara");
-        assertThat(lastBackendPath.get()).isEqualTo("/api/customers/1");
+        assertThat(lastBackendPath.get()).isEqualTo("/api/v1/customers/1");
+        assertThat(response.headers().firstValue("X-Correlation-Id")).isPresent();
+        assertThat(lastCorrelationHeader.get())
+                .isEqualTo(response.headers().firstValue("X-Correlation-Id").orElseThrow());
+
+        assertThat(get("/api/v1/events").statusCode()).isEqualTo(200);
+        assertThat(get("/api/v1/bookings").statusCode()).isEqualTo(200);
+        assertThat(get("/api/v1/payments/1").statusCode()).isEqualTo(200);
+        assertThat(get("/api/v1/tickets/verify/abc").statusCode()).isEqualTo(200);
+    }
+
+    @Test
+    void internalNotificationServiceIsNotExposed() throws Exception {
+        assertThat(get("/api/v1/notifications").statusCode()).isEqualTo(404);
     }
 
     @Test
     void addsTheGatewayResponseHeader() throws Exception {
-        HttpResponse<String> response = get("/api/customers");
+        HttpResponse<String> response = get("/api/v1/customers");
 
         assertThat(response.headers().firstValue("X-Served-By")).contains("api-gateway");
     }
 
     @Test
-    void unknownPathsAreNotRouted() throws Exception {
+    void doesNotExposeUnmappedOrAutomaticDiscoveryLocatorPaths() throws Exception {
         assertThat(get("/api/unknown").statusCode()).isEqualTo(404);
+        assertThat(get("/customer-service/api/v1/customers").statusCode()).isEqualTo(404);
     }
 
     @Test

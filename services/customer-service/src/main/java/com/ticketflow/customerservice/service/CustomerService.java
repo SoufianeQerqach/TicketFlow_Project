@@ -1,17 +1,23 @@
 package com.ticketflow.customerservice.service;
 
 import com.ticketflow.customerservice.dto.CustomerRequest;
+import com.ticketflow.customerservice.dto.NotificationPreferencesRequest;
 import com.ticketflow.customerservice.entities.Customer;
 import com.ticketflow.customerservice.exceptions.CustomerNotFoundException;
 import com.ticketflow.customerservice.exceptions.DuplicateEmailException;
 import com.ticketflow.customerservice.repos.CustomerRepo;
-import java.util.List;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
 @Transactional
 public class CustomerService {
+
+    public static final int MAX_PAGE_SIZE = 50;
 
     private final CustomerRepo repo;
 
@@ -25,7 +31,7 @@ public class CustomerService {
             throw new DuplicateEmailException(email);
         }
         return repo.save(new Customer(
-                request.firstName(), request.lastName(), email, request.phone()));
+                request.firstName().trim(), request.lastName().trim(), email, request.phone()));
     }
 
     @Transactional(readOnly = true)
@@ -34,8 +40,15 @@ public class CustomerService {
     }
 
     @Transactional(readOnly = true)
-    public List<Customer> list() {
-        return repo.findAll();
+    public Page<Customer> list(String email, int page, int size) {
+        if (page < 0 || size < 1 || size > MAX_PAGE_SIZE) {
+            throw new IllegalArgumentException("page must be >= 0 and size between 1 and " + MAX_PAGE_SIZE);
+        }
+        Pageable pageable = PageRequest.of(page, size, Sort.by(Sort.Direction.DESC, "createdAt"));
+        if (email == null || email.isBlank()) {
+            return repo.findAll(pageable);
+        }
+        return repo.findByEmailIgnoreCase(normalize(email), pageable);
     }
 
     public Customer update(Long id, CustomerRequest request) {
@@ -44,7 +57,19 @@ public class CustomerService {
         if (!customer.getEmail().equals(email) && repo.existsByEmail(email)) {
             throw new DuplicateEmailException(email);
         }
-        customer.update(request.firstName(), request.lastName(), email, request.phone());
+        customer.update(request.firstName().trim(), request.lastName().trim(), email, request.phone());
+        return customer;
+    }
+
+    public Customer updatePreferences(Long id, NotificationPreferencesRequest request) {
+        Customer customer = get(id);
+        customer.updatePreferences(request.emailNotificationsEnabled(), request.telegramNotificationsEnabled());
+        return customer;
+    }
+
+    public Customer closeAccount(Long id) {
+        Customer customer = get(id);
+        customer.closeAccount();
         return customer;
     }
 

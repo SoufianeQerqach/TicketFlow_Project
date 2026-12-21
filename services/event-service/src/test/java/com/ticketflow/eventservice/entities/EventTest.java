@@ -23,19 +23,37 @@ class EventTest {
     }
 
     @Test
-    void newEventIsADraft() {
-        assertThat(newEvent(100).getStatus()).isEqualTo(EventStatus.DRAFT);
+    void newEventIsADraftWithDefaultCategory() {
+        Event event = newEvent(100);
+        assertThat(event.getStatus()).isEqualTo(EventStatus.DRAFT);
+        assertThat(event.getCategory()).isEqualTo("GENERAL");
     }
 
     @Test
-    void publishThenClose() {
+    void publishThenCloseThenArchive() {
         Event event = newEvent(100);
 
         event.publish();
         assertThat(event.getStatus()).isEqualTo(EventStatus.PUBLISHED);
 
+        // Cannot archive a PUBLISHED event before closing it
+        assertThatThrownBy(event::archive).isInstanceOf(InvalidEventStateException.class);
+
         event.close();
         assertThat(event.getStatus()).isEqualTo(EventStatus.CLOSED);
+
+        event.archive();
+        assertThat(event.getStatus()).isEqualTo(EventStatus.ARCHIVED);
+    }
+
+    @Test
+    void draftCanBeArchivedDirectlyAndArchivedCannotBeModified() {
+        Event event = newEvent(100);
+        event.archive();
+
+        assertThat(event.getStatus()).isEqualTo(EventStatus.ARCHIVED);
+        assertThatThrownBy(() -> rename(event, 100)).isInstanceOf(InvalidEventStateException.class);
+        assertThatThrownBy(event::publish).isInstanceOf(InvalidEventStateException.class);
     }
 
     @Test

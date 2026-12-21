@@ -8,8 +8,10 @@ public record BookingEvent(
         Long eventId,
         String eventTitle,
         Long customerId,
+        String ticketCategory,
         int quantity,
         BigDecimal totalPrice,
         String status,
+        Instant expiresAt,
         Instant timestamp
 ) {}

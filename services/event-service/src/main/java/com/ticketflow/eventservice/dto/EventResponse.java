@@ -8,8 +8,11 @@ import java.time.Instant;
 public record EventResponse(
         Long id,
         String title,
+        String summary,
         String description,
+        String category,
         String venue,
+        String organizerName,
         Instant startsAt,
         BigDecimal price,
         int capacity,
@@ -17,7 +20,18 @@ public record EventResponse(
         Instant createdAt) {
 
     public static EventResponse from(Event e) {
-        return new EventResponse(e.getId(), e.getTitle(), e.getDescription(), e.getVenue(),
-                e.getStartsAt(), e.getPrice(), e.getCapacity(), e.getStatus(), e.getCreatedAt());
+        return new EventResponse(
+                e.getId(),
+                e.getTitle(),
+                e.getSummary(),
+                e.getDescription(),
+                e.getCategory(),
+                e.getVenue(),
+                e.getOrganizerName(),
+                e.getStartsAt(),
+                e.getPrice(),
+                e.getCapacity(),
+                e.getStatus(),
+                e.getCreatedAt());
     }
 }

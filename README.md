@@ -1,102 +1,119 @@
 # TicketFlow
 
-**A hands-on reference project for learning Spring Cloud and microservices, built around a real-world ticket booking platform.**
+[![CI](https://github.com/SoufianeQerqach/TicketFlow_Project/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/SoufianeQerqach/TicketFlow_Project/actions/workflows/ci.yml)
+[![CD](https://github.com/SoufianeQerqach/TicketFlow_Project/actions/workflows/cd.yml/badge.svg?branch=main)](https://github.com/SoufianeQerqach/TicketFlow_Project/actions/workflows/cd.yml)
 
-TicketFlow is an open-source educational project that takes you from
-"what is a microservice?" to building resilient, event-driven, observable
-distributed systems with the Spring ecosystem.
+Plateforme de billetterie basée sur des microservices **Spring Boot 4 / Spring Cloud 2025.1** :
+catalogue d'événements, comptes clients, réservations, paiement simulé, émission de billets,
+notifications et communication événementielle avec Kafka.
 
-Instead of yet another e-commerce demo, it tackles problems that naturally
-require distributed-systems patterns: limited seat inventory, concurrent
-bookings, unreliable payment providers, and asynchronous notifications.
+## État actuel
 
-## What you will learn
+| Module | Port | Responsabilité | État |
+|---|---:|---|---|
+| `api-gateway` | 8080 | Point d'entrée HTTP, routes `/api/v1/...`, CORS, corrélation | Implémenté |
+| `discovery-server` | 8761 | Annuaire Eureka | Implémenté |
+| `config-server` | 8888 | Configuration centralisée depuis [ticket-config](https://github.com/SoufianeQerqach/ticket-config) | Implémenté |
+| `customer-service` | 8081 | Comptes et profils clients | Implémenté |
+| `event-service` | 8082 | Catalogue, publication et fermeture des événements | Implémenté |
+| `booking-service` | 8083 | Réservations, inventaire atomique, expirations, outbox | Implémenté |
+| `payment-service` | 8084 | Paiement simulé et événements de paiement | Implémenté |
+| `ticket-service` | 8085 | Émission et consultation des billets | Implémenté |
+| `notification-service` | 8086 | Notifications idempotentes avec reprises | Implémenté, non exposé par le gateway |
 
-- **Service discovery & routing**: Eureka and Spring Cloud Gateway
-- **Centralized configuration**: Spring Cloud Config with dynamic refresh
-- **Inter-service communication**: declarative REST clients with OpenFeign
-- **Resilience**: circuit breaker, retry, timeout, bulkhead and fallbacks (Resilience4J)
-- **Event-driven architecture**: asynchronous messaging with Apache Kafka
-- **Distributed transactions**: Saga pattern, Outbox pattern, idempotency
-- **Containerization**: Docker and Docker Compose
-- **AI integration** *(later)*: natural-language search and RAG assistant with Spring AI
+Les services utilisent H2 en mémoire par défaut. Le profil `postgres`, activé par Docker Compose,
+utilise PostgreSQL et des migrations Flyway. Kafka assure la communication asynchrone,
+OpenFeign et Resilience4j les appels synchrones protégés, et Eureka la découverte de services.
 
-## Architecture
+La cible complète du cahier des charges inclut aussi le frontend Angular, l'assistant IA/Telegram/MCP,
+Keycloak/OIDC et une observabilité avancée : **ces éléments ne sont pas encore implémentés dans ce dépôt**.
 
-| Module | Role | Key technology | Status |
-|---|---|---|---|
-| `customer-service` | Customer profiles (CRUD) | Spring Web, JPA | Done |
-| `api-gateway` | Single entry point, routing, rate limiting | Spring Cloud Gateway | In progress |
-| `discovery-server` | Service registry | Eureka | Planned |
-| `event-service` | Events and seats catalog | Spring Web, JPA | Planned |
-| `config-server` | Centralized configuration | Spring Cloud Config | Planned |
-| `booking-service` | Booking and seat locking | OpenFeign, Resilience4J | Planned |
-| `payment-service` | Simulated payment provider (random failures) | Resilience4J | Planned |
-| `notification-service` | Confirmation emails/SMS | Kafka consumer | Planned |
-| `ai-assistant-service` | Natural-language search, recommendations | Spring AI | Later |
+## Démarrage rapide avec Docker Compose
 
-## Roadmap
+Prérequis : Docker Engine ou Docker Desktop avec le plugin Compose v2. Prévoir au moins 8 Gio de RAM
+pour les 9 services Java, Kafka et PostgreSQL.
 
-Each step has a Git tag and a lesson in `docs/lessons/`.
+```bash
+cp .env.example infra/.env
+docker compose -f infra/docker-compose.yml up -d --build
+docker compose -f infra/docker-compose.yml ps
+```
 
-| Tag | Content |
-|---|---|
-| `step-00-setup` | Parent POM, repo structure, CI |
-| `step-01-customer-service` | First business service |
-| `step-02-gateway-static` | Gateway with static routes |
-| `step-03-discovery` | Eureka + load-balanced routing |
-| `step-04-event-service` | Second business service |
-| `step-05-config` | Config Server |
-| `step-06-booking-feign` | booking-service + OpenFeign |
-| `step-07-resilience` | payment-service + Resilience4J |
-| `step-08-kafka` | Events + notification-service |
-| `step-09-saga` | Saga, Outbox, idempotency |
-| `step-10-security` | Keycloak (customer-service integration) |
-| `step-11-observability` | Tracing and metrics |
-| `step-12-ai` | Spring AI |
+Sous Windows PowerShell :
 
-To follow a lesson, check out its tag: `git checkout step-01-customer-service`.
+```powershell
+Copy-Item .env.example infra/.env
+docker compose -f infra/docker-compose.yml up -d --build
+docker compose -f infra/docker-compose.yml ps
+```
 
-## Tech stack
+Le fichier `infra/.env` contient les valeurs locales de démonstration et n'est pas versionné.
+Compose charge automatiquement le `.env` situé dans le dossier du fichier Compose (`infra/`).
+Pour utiliser un autre fichier : `docker compose --env-file .env -f infra/docker-compose.yml ...`.
 
-Java 21 · Spring Boot 4 · Spring Cloud 2025.1 · Resilience4J · Apache Kafka ·
-PostgreSQL · Docker / Docker Compose · Spring AI (later)
+Points d'accès utiles :
 
-## Repository structure
+- API Gateway : http://localhost:8080 — santé : http://localhost:8080/actuator/health
+- Eureka : http://localhost:8761
+- Config Server : http://localhost:8888
+- PostgreSQL : `localhost:5432` ; Kafka (listener externe) : `localhost:9092`
 
-    ticketflow/
-    ├── docs/            # lessons, ADRs, templates
-    ├── infra/           # docker-compose and infrastructure config
-    ├── config-repo/     # configuration served by the config server
-    └── services/        # one folder per microservice, each with its own README
+Arrêt et nettoyage :
 
-Every module is independently runnable and testable, and documents itself in
-its own `README.md`.
+```bash
+docker compose -f infra/docker-compose.yml down
+# Attention : l'option -v supprime aussi les volumes PostgreSQL et Kafka.
+```
 
-## Getting started
+## Tests et vérifications locales
 
-Prerequisites: JDK 21, Maven (or the included wrapper), Docker.
+```bash
+./mvnw -B -ntp verify
+docker compose --env-file .env.example -f infra/docker-compose.yml config --quiet
+```
 
-    git clone https://github.com/<your-user>/ticketflow.git
-    cd ticketflow
-    mvn clean verify
+Pour construire une image isolée (le contexte est toujours la racine du dépôt) :
 
-## Who is this for?
+```bash
+docker build -f services/event-service/Dockerfile -t ticketflow/event-service:local .
+```
 
-Java developers who know Spring Boot basics and want to move into
-microservices, and anyone preparing for backend or architecture interviews.
+## Intégration et livraison continues
 
-<!--
-## Contributing
+- **[CI](.github/workflows/ci.yml)** : déclenchée sur les pull requests, les pushes vers `main`/`develop` et manuellement.
+  Elle compile et teste tous les modules Maven, construit les 9 images Docker, valide Docker Compose,
+  puis publie le résumé `ci-success`. Ce résumé est le contrôle requis par la protection de `main`.
+- **[CD](.github/workflows/cd.yml)** : déclenchée sur les pushes vers `main`, les tags `vX.Y.Z` et manuellement.
+  Elle publie chaque image sur GitHub Container Registry :
+  `ghcr.io/soufianeqerqach/ticketflow/<service>:sha-<commit>`, `:main` et, pour un tag de version, `:<version>`.
 
-Contributions, issues and exercises are welcome. A `CONTRIBUTING.md` will be
-added soon.
--->
+Le pipeline produit des images versionnées prêtes à être déployées. **Le déploiement sur un serveur
+n'est pas automatisé**, faute d'hébergeur cible retenu pour le moment. Voir
+[docs/devops/ci-cd.md](docs/devops/ci-cd.md) pour le détail des jobs, des permissions et des images.
 
-## License
+## Workflow Git
 
-To be defined (MIT recommended for an educational project).
+- `main` est la branche stable et protégée : toute modification arrive par pull request avec `ci-success` vert.
+- `develop` reçoit les évolutions validées.
+- Une contribution part d'une branche `feat/...`, `fix/...`, `ci/...`, `docs/...` ou `chore/...`, puis fait l'objet
+  d'une pull request vers `develop`. La synchronisation `develop` → `main` se fait aussi par pull request.
 
-## Author
+Les conventions de commits, de branches et de revue sont décrites dans [CONTRIBUTING.md](CONTRIBUTING.md).
+Les modèles de pull request et d'issues sont dans `.github/`.
 
-**AHAIDOUS Khadija**   | [GitHub](https://github.com/kahaidous>) · [LinkedIn](https://www.linkedin.com/in/khadijaahaidous)
+## Structure du dépôt
+
+```text
+.github/             workflows CI/CD, Dependabot, modèles de PR et d'issues
+docs/devops/         documentation d'exploitation CI/CD
+infra/               Docker Compose et scripts d'initialisation PostgreSQL
+services/            un microservice Spring Boot par dossier (Dockerfile inclus)
+pom.xml              parent Maven et déclaration des 9 modules
+```
+
+## Documentation
+
+- [Contribuer](CONTRIBUTING.md)
+- [Intégration et livraison continues](docs/devops/ci-cd.md)
+- [Workflow CI](.github/workflows/ci.yml) et [workflow CD](.github/workflows/cd.yml)
+- [Dépôt de configuration](https://github.com/SoufianeQerqach/ticket-config)

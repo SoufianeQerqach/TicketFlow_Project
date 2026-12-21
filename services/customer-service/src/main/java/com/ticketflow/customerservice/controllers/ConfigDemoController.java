@@ -13,11 +13,11 @@ public class ConfigDemoController {
     private final String message;
 
     public ConfigDemoController(
-            @Value("${ticketflow.message}") String message) {
+            @Value("${ticketflow.message:Bienvenue dans TicketFlow}") String message) {
         this.message = message;
     }
 
-    @GetMapping("/api/config/message")
+    @GetMapping({"/api/v1/config/message", "/api/config/message"})
     public Map<String, String> message() {
         return Map.of("message", message);
     }

@@ -2,18 +2,111 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    branches: [main, develop]
   pull_request:
+  workflow_dispatch:
+
+# Le jeton n'a besoin que de lire le dépôt pour la CI.
+permissions:
+  contents: read
+
+# Une nouvelle exécution sur la même référence remplace la précédente.
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  build:
+  backend:
+    name: backend
     runs-on: ubuntu-latest
+    timeout-minutes: 25
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
+      - name: Récupérer le code
+        uses: actions/checkout@v4
+
+      - name: Installer Java 21 et le cache Maven
+        uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: 21
+          java-version: '21'
           cache: maven
-      - name: Build and test
+
+      - name: Compiler et tester tous les modules
         run: ./mvnw -B -ntp verify
+
+      - name: Publier les rapports de tests en cas d'échec
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: surefire-reports
+          path: services/*/target/surefire-reports/
+          if-no-files-found: ignore
+          retention-days: 7
+
+  docker_build:
+    name: Docker image (${{ matrix.service }})
+    needs: backend
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        service:
+          - api-gateway
+          - booking-service
+          - config-server
+          - customer-service
+          - discovery-server
+          - event-service
+          - notification-service
+          - payment-service
+          - ticket-service
+    steps:
+      - name: Récupérer le code
+        uses: actions/checkout@v4
+
+      - name: Préparer Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Construire l'image sans la publier
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: services/${{ matrix.service }}/Dockerfile
+          push: false
+          tags: ticketflow/${{ matrix.service }}:ci-${{ github.sha }}
+          cache-from: type=gha,scope=ci-${{ matrix.service }}
+          cache-to: type=gha,mode=max,scope=ci-${{ matrix.service }}
+          provenance: false
+          sbom: false
+
+  compose_config:
+    name: compose-config
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Récupérer le code
+        uses: actions/checkout@v4
+
+      - name: Valider la configuration Docker Compose
+        run: docker compose --env-file .env.example -f infra/docker-compose.yml config --quiet
+
+  # Ce job agrège les résultats. C'est le seul contexte requis par la
+  # protection de branche : il échoue si un test, un build ou la config échoue.
+  ci_success:
+    name: ci-success
+    if: always()
+    needs: [backend, docker_build, compose_config]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Vérifier que tous les jobs ont réussi
+        env:
+          BACKEND_RESULT: ${{ needs.backend.result }}
+          DOCKER_RESULT: ${{ needs.docker_build.result }}
+          COMPOSE_RESULT: ${{ needs.compose_config.result }}
+        run: |
+          echo "backend=$BACKEND_RESULT docker=$DOCKER_RESULT compose=$COMPOSE_RESULT"
+          test "$BACKEND_RESULT" = "success"
+          test "$DOCKER_RESULT" = "success"
+          test "$COMPOSE_RESULT" = "success"
