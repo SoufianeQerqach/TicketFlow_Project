@@ -15,7 +15,7 @@ RUN mvn -B -ntp -pl services/payment-service -am dependency:go-offline
 COPY services/payment-service/src services/payment-service/src
 RUN mvn -B -ntp -pl services/payment-service package -DskipTests
 
-FROM eclipse-temurin:21-jre
+FROM eclipse-temurin:25-jre
 RUN groupadd -r appgroup && useradd -r -g appgroup appuser
 WORKDIR /app
 COPY --from=build /workspace/services/payment-service/target/*.jar app.jar
