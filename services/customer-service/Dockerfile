@@ -15,7 +15,7 @@ RUN mvn -B -ntp -pl services/customer-service -am dependency:go-offline
 COPY services/customer-service/src services/customer-service/src
 RUN mvn -B -ntp -pl services/customer-service package -DskipTests
 
-FROM eclipse-temurin:21-jre
+FROM eclipse-temurin:25-jre
 RUN groupadd -r appgroup && useradd -r -g appgroup appuser
 WORKDIR /app
 COPY --from=build /workspace/services/customer-service/target/*.jar app.jar
