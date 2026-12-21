@@ -15,7 +15,7 @@ RUN mvn -B -ntp -pl services/api-gateway -am dependency:go-offline
 COPY services/api-gateway/src services/api-gateway/src
 RUN mvn -B -ntp -pl services/api-gateway package -DskipTests
 
-FROM eclipse-temurin:21-jre
+FROM eclipse-temurin:25-jre
 RUN groupadd -r appgroup && useradd -r -g appgroup appuser
 WORKDIR /app
 COPY --from=build /workspace/services/api-gateway/target/*.jar app.jar
