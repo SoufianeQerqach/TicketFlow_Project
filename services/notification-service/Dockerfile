@@ -15,7 +15,7 @@ RUN mvn -B -ntp -pl services/notification-service -am dependency:go-offline
 COPY services/notification-service/src services/notification-service/src
 RUN mvn -B -ntp -pl services/notification-service package -DskipTests
 
-FROM eclipse-temurin:21-jre
+FROM eclipse-temurin:25-jre
 RUN groupadd -r appgroup && useradd -r -g appgroup appuser
 WORKDIR /app
 COPY --from=build /workspace/services/notification-service/target/*.jar app.jar
