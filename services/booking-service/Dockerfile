@@ -15,7 +15,7 @@ RUN mvn -B -ntp -pl services/booking-service -am dependency:go-offline
 COPY services/booking-service/src services/booking-service/src
 RUN mvn -B -ntp -pl services/booking-service package -DskipTests
 
-FROM eclipse-temurin:21-jre
+FROM eclipse-temurin:25-jre
 RUN groupadd -r appgroup && useradd -r -g appgroup appuser
 WORKDIR /app
 COPY --from=build /workspace/services/booking-service/target/*.jar app.jar
