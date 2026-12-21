@@ -15,7 +15,7 @@ RUN mvn -B -ntp -pl services/event-service -am dependency:go-offline
 COPY services/event-service/src services/event-service/src
 RUN mvn -B -ntp -pl services/event-service package -DskipTests
 
-FROM eclipse-temurin:21-jre
+FROM eclipse-temurin:25-jre
 RUN groupadd -r appgroup && useradd -r -g appgroup appuser
 WORKDIR /app
 COPY --from=build /workspace/services/event-service/target/*.jar app.jar
