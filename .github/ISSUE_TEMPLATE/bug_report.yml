@@ -1,0 +1,43 @@
+name: Signaler un bug
+description: Décrire un comportement inattendu dans TicketFlow
+title: "[Bug] "
+labels:
+  - bug
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Merci de ne joindre aucun secret (mot de passe, jeton, fichier `.env`).
+  - type: textarea
+    id: description
+    attributes:
+      label: Description
+      description: Que se passe-t-il et que devrait-il se passer ?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Étapes pour reproduire
+      placeholder: |
+        1. Lancer ...
+        2. Appeler ...
+        3. Observer ...
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Résultat attendu
+    validations:
+      required: true
+  - type: textarea
+    id: environment
+    attributes:
+      label: Environnement
+      description: OS, version Java, Docker, branche ou commit.
+  - type: textarea
+    id: logs
+    attributes:
+      label: Journaux utiles
+      render: shell
