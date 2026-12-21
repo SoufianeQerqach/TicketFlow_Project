@@ -22,7 +22,7 @@ jobs:
     timeout-minutes: 25
     steps:
       - name: Récupérer le code
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Installer Java 21 et le cache Maven
         uses: actions/setup-java@v4
@@ -63,7 +63,7 @@ jobs:
           - ticket-service
     steps:
       - name: Récupérer le code
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Préparer Buildx
         uses: docker/setup-buildx-action@v3
@@ -86,7 +86,7 @@ jobs:
     timeout-minutes: 10
     steps:
       - name: Récupérer le code
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Valider la configuration Docker Compose
         run: docker compose --env-file .env.example -f infra/docker-compose.yml config --quiet

@@ -49,7 +49,7 @@ jobs:
           - ticket-service
     steps:
       - name: Récupérer le code
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Normaliser le propriétaire en minuscules pour GHCR
         id: owner
