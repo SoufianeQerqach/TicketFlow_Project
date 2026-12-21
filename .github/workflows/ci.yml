@@ -36,7 +36,7 @@ jobs:
 
       - name: Publier les rapports de tests en cas d'échec
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: surefire-reports
           path: services/*/target/surefire-reports/
