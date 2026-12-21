@@ -15,7 +15,7 @@ RUN mvn -B -ntp -pl services/config-server -am dependency:go-offline
 COPY services/config-server/src services/config-server/src
 RUN mvn -B -ntp -pl services/config-server package -DskipTests
 
-FROM eclipse-temurin:21-jre
+FROM eclipse-temurin:25-jre
 RUN groupadd -r appgroup && useradd -r -g appgroup appuser
 WORKDIR /app
 COPY --from=build /workspace/services/config-server/target/*.jar app.jar
