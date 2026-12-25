@@ -49,7 +49,7 @@ spring:
             - id: booking-service
               uri: lb://booking-service
               predicates:
-                - Path=/api/v1/bookings/**, /api/v1/me/bookings/**
+                - Path=/api/v1/bookings/**, /api/v1/me/bookings/**, /api/v1/admin/reports/**
             # Demo payments (simulate endpoint is refused by the service when simulation is disabled)
             - id: payment-service
               uri: lb://payment-service
