@@ -1,0 +1,46 @@
+import { HttpClient, HttpParams } from '@angular/common/http';
+import { Injectable, inject } from '@angular/core';
+import { Observable } from 'rxjs';
+import { environment } from '../../environments/environment';
+import {
+  EventSummary,
+  PageResponse,
+  TicketTier,
+} from '../models/ticketflow.models';
+
+export interface EventSearchParams {
+  q?: string;
+  category?: string;
+  venue?: string;
+  minPrice?: number | null;
+  maxPrice?: number | null;
+  page?: number;
+  size?: number;
+}
+
+/** Centralized HTTP client calling ONLY the API Gateway (§6.2). */
+@Injectable({ providedIn: 'root' })
+export class TicketFlowApiService {
+  private readonly http = inject(HttpClient);
+  private readonly base = environment.apiBaseUrl;
+
+  searchPublicEvents(filter: EventSearchParams = {}): Observable<PageResponse<EventSummary>> {
+    let params = new HttpParams()
+      .set('page', String(filter.page ?? 0))
+      .set('size', String(filter.size ?? 12));
+    if (filter.q?.trim()) params = params.set('q', filter.q.trim());
+    if (filter.category?.trim()) params = params.set('category', filter.category.trim());
+    if (filter.venue?.trim()) params = params.set('venue', filter.venue.trim());
+    if (filter.minPrice != null) params = params.set('minPrice', String(filter.minPrice));
+    if (filter.maxPrice != null) params = params.set('maxPrice', String(filter.maxPrice));
+    return this.http.get<PageResponse<EventSummary>>(`${this.base}/events`, { params });
+  }
+
+  getPublicEvent(id: number): Observable<EventSummary> {
+    return this.http.get<EventSummary>(`${this.base}/events/${id}`);
+  }
+
+  getPublicEventTiers(id: number): Observable<TicketTier[]> {
+    return this.http.get<TicketTier[]>(`${this.base}/events/${id}/tiers`);
+  }
+}
