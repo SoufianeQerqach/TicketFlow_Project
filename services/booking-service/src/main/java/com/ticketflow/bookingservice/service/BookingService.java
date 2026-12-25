@@ -1,5 +1,6 @@
 package com.ticketflow.bookingservice.service;
 
+import com.ticketflow.bookingservice.audit.AuditService;
 import com.ticketflow.bookingservice.clients.EventClient;
 import com.ticketflow.bookingservice.clients.EventView;
 import com.ticketflow.bookingservice.entities.Booking;
@@ -49,6 +50,7 @@ public class BookingService {
     private final TransactionTemplate tx;
     private final Clock clock;
     private final BookingEventProducer eventProducer;
+    private final AuditService audit;
     private final Duration holdDuration;
 
     @Autowired
@@ -60,6 +62,7 @@ public class BookingService {
             TransactionTemplate tx,
             Clock clock,
             @Autowired(required = false) BookingEventProducer eventProducer,
+            @Autowired(required = false) AuditService audit,
             @Value("${ticketflow.booking.hold-duration:15m}") Duration holdDuration) {
         this.events = events;
         this.bookings = bookings;
@@ -68,6 +71,7 @@ public class BookingService {
         this.tx = tx;
         this.clock = clock;
         this.eventProducer = eventProducer;
+        this.audit = audit;
         this.holdDuration = holdDuration;
     }
 
@@ -159,6 +163,9 @@ public class BookingService {
             if (transitioned && eventProducer != null) {
                 eventProducer.recordBookingConfirmed(saved, correlationId);
             }
+            if (transitioned && audit != null) {
+                audit.record("BOOKING_CONFIRMED", "BOOKING", String.valueOf(saved.getId()), correlationId);
+            }
             return saved;
         });
     }
@@ -176,6 +183,9 @@ public class BookingService {
             Booking saved = bookings.save(booking);
             if (eventProducer != null) {
                 eventProducer.recordBookingCancelled(saved, correlationId);
+            }
+            if (audit != null) {
+                audit.record("BOOKING_CANCELLED", "BOOKING", String.valueOf(saved.getId()), correlationId);
             }
             return saved;
         });
