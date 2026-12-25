@@ -354,6 +354,28 @@ services:
       timeout: 5s
       retries: 5
 
+  ai-assistant-service:
+    build:
+      context: ..
+      dockerfile: services/ai-assistant-service/Dockerfile
+    container_name: ai-assistant-service
+    ports:
+      - "8088:8088"
+    environment:
+      MCP_SERVER_URL: http://mcp-tool-server:8087
+      MCP_SERVICE_TOKEN: ${MCP_SERVICE_TOKEN:-dev-mcp-secret}
+      LLM_PROVIDER: ${LLM_PROVIDER:-mock}
+    depends_on:
+      mcp-tool-server:
+        condition: service_healthy
+    networks:
+      - ticketflow-net
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://localhost:8088/actuator/health || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+
   frontend:
     build:
       context: ../frontend
