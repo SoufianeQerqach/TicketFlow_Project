@@ -5,9 +5,11 @@ import { environment } from '../../environments/environment';
 import {
   Booking,
   CustomerProfile,
+  EventCreatePayload,
   EventSummary,
   PageResponse,
   PaymentAttempt,
+  SalesSummaryReport,
   TicketItem,
   TicketTier,
 } from '../models/ticketflow.models';
@@ -83,5 +85,30 @@ export class TicketFlowApiService {
       emailNotificationsEnabled,
       telegramNotificationsEnabled,
     });
+  }
+
+  listAdminEvents(page = 0, size = 20): Observable<PageResponse<EventSummary>> {
+    const params = new HttpParams().set('page', String(page)).set('size', String(size));
+    return this.http.get<PageResponse<EventSummary>>(`${this.base}/admin/events`, { params });
+  }
+
+  createEvent(payload: EventCreatePayload): Observable<EventSummary> {
+    return this.http.post<EventSummary>(`${this.base}/events`, payload);
+  }
+
+  publishEvent(id: number): Observable<EventSummary> {
+    return this.http.post<EventSummary>(`${this.base}/events/${id}/publish`, {});
+  }
+
+  closeEvent(id: number): Observable<EventSummary> {
+    return this.http.post<EventSummary>(`${this.base}/events/${id}/close`, {});
+  }
+
+  archiveEvent(id: number): Observable<EventSummary> {
+    return this.http.post<EventSummary>(`${this.base}/events/${id}/archive`, {});
+  }
+
+  getSalesSummary(): Observable<SalesSummaryReport> {
+    return this.http.get<SalesSummaryReport>(`${this.base}/admin/reports/summary`);
   }
 }

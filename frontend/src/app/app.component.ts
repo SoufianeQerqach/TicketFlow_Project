@@ -17,6 +17,9 @@ import { AuthService } from './services/auth.service';
           @if (auth.isAuthenticated()) {
             <a routerLink="/me/bookings" routerLinkActive="active">Mes réservations</a>
             <a routerLink="/me/tickets" routerLinkActive="active">Mes billets</a>
+            @if (auth.hasRole('ORGANIZER') || auth.hasRole('ADMIN')) {
+              <a routerLink="/admin" routerLinkActive="active">Console Gestion</a>
+            }
             <span class="muted user-pill">{{ auth.username() }}</span>
             <button type="button" class="btn btn-secondary" (click)="auth.logout()">Déconnexion</button>
           } @else {
