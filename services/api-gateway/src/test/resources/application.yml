@@ -26,7 +26,7 @@ spring:
             - id: booking-service
               uri: lb://booking-service
               predicates:
-                - Path=/api/v1/bookings/**, /api/v1/me/bookings/**, /api/v1/admin/bookings/audit/**
+                - Path=/api/v1/bookings/**, /api/v1/me/bookings/**, /api/v1/admin/bookings/audit/**, /api/v1/admin/reports/**
             - id: payment-service
               uri: lb://payment-service
               predicates:

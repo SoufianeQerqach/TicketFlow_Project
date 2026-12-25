@@ -26,6 +26,7 @@ public class SecurityConfig {
                         .pathMatchers(HttpMethod.GET, "/api/v1/tickets/verify/**").permitAll()
                         .pathMatchers("/api/v1/admin/audit/**", "/api/v1/admin/bookings/audit/**",
                                 "/api/v1/admin/payments/audit/**").hasRole("ADMIN")
+                        .pathMatchers("/api/v1/admin/reports/summary").hasRole("ADMIN")
                         .pathMatchers("/api/v1/admin/**").hasAnyRole("ORGANIZER", "ADMIN")
                         .pathMatchers(HttpMethod.POST, "/api/v1/events", "/api/v1/events/**").hasAnyRole("ORGANIZER", "ADMIN")
                         .pathMatchers(HttpMethod.PUT, "/api/v1/events/**").hasAnyRole("ORGANIZER", "ADMIN")

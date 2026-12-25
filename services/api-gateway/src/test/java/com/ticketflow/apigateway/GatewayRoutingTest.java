@@ -141,6 +141,14 @@ class GatewayRoutingTest {
         assertThat(get("/api/v1/admin/audit", "admin-token").statusCode()).isEqualTo(200);
         assertThat(get("/api/v1/admin/bookings/audit", "admin-token").statusCode()).isEqualTo(200);
         assertThat(get("/api/v1/admin/payments/audit", "admin-token").statusCode()).isEqualTo(200);
+
+        // Business reports (FR-023): global summary is ADMIN-only, event reports allow ORGANIZER/ADMIN
+        assertThat(get("/api/v1/admin/reports/summary", "client-token").statusCode()).isEqualTo(403);
+        assertThat(get("/api/v1/admin/reports/summary", "organizer-token").statusCode()).isEqualTo(403);
+        assertThat(get("/api/v1/admin/reports/summary", "admin-token").statusCode()).isEqualTo(200);
+        assertThat(get("/api/v1/admin/reports/events/1", "client-token").statusCode()).isEqualTo(403);
+        assertThat(get("/api/v1/admin/reports/events/1", "organizer-token").statusCode()).isEqualTo(200);
+        assertThat(get("/api/v1/admin/reports/events/1", "admin-token").statusCode()).isEqualTo(200);
     }
 
     @Test

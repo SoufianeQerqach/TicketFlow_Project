@@ -22,6 +22,8 @@ public class SecurityConfig {
                         .requestMatchers("/actuator/health", "/actuator/info").permitAll()
                         .requestMatchers("/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html").permitAll()
                         .requestMatchers("/api/v1/admin/bookings/audit/**").hasRole("ADMIN")
+                        .requestMatchers("/api/v1/admin/reports/summary").hasRole("ADMIN")
+                        .requestMatchers("/api/v1/admin/reports/events/**").hasAnyRole("ORGANIZER", "ADMIN")
                         .requestMatchers("/api/v1/me/**").hasAnyRole("CLIENT", "ADMIN")
                         .requestMatchers(HttpMethod.GET, "/api/v1/bookings").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.POST, "/api/v1/bookings/*/confirm").hasRole("ADMIN")
