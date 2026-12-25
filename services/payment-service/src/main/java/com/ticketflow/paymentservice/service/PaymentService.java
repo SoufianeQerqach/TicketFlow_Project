@@ -1,5 +1,6 @@
 package com.ticketflow.paymentservice.service;
 
+import com.ticketflow.paymentservice.audit.AuditService;
 import com.ticketflow.paymentservice.entities.PaymentAttempt;
 import com.ticketflow.paymentservice.events.PaymentEventPayload;
 import com.ticketflow.paymentservice.exceptions.PaymentNotFoundException;
@@ -12,6 +13,7 @@ import com.ticketflow.paymentservice.repos.PaymentAttemptRepo;
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Instant;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
@@ -29,14 +31,17 @@ public class PaymentService {
     private final PaymentGateway gateway;
     private final OutboxService outbox;
     private final Clock clock;
+    private final AuditService audit;
     private final boolean simulationEnabled;
     private final String currency;
     private final String succeededTopic;
     private final String failedTopic;
     private final String refundedTopic;
 
+    @Autowired
     public PaymentService(
             PaymentAttemptRepo repo, PaymentGateway gateway, OutboxService outbox, Clock clock,
+            @Autowired(required = false) AuditService audit,
             @Value("${ticketflow.payment.simulation-enabled:true}") boolean simulationEnabled,
             @Value("${ticketflow.payment.currency:MAD}") String currency,
             @Value("${ticketflow.kafka.topics.payment-succeeded:ticketflow.payment.succeeded}") String succeededTopic,
@@ -46,6 +51,7 @@ public class PaymentService {
         this.gateway = gateway;
         this.outbox = outbox;
         this.clock = clock;
+        this.audit = audit;
         this.simulationEnabled = simulationEnabled;
         this.currency = currency;
         this.succeededTopic = succeededTopic;
@@ -84,6 +90,9 @@ public class PaymentService {
                 }
             }
         }
+        if (audit != null) {
+            audit.record("PAYMENT_SIMULATED_" + scenario.name(), "PAYMENT", String.valueOf(attempt.getId()), correlationId);
+        }
         return attempt;
     }
 
@@ -91,6 +100,9 @@ public class PaymentService {
         PaymentAttempt attempt = get(id);
         if (attempt.markRefunded(Instant.now(clock))) {
             publish("PaymentRefunded", refundedTopic, attempt, correlationId);
+            if (audit != null) {
+                audit.record("PAYMENT_REFUNDED", "PAYMENT", String.valueOf(attempt.getId()), correlationId);
+            }
         }
         return attempt;
     }

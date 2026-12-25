@@ -133,6 +133,14 @@ class GatewayRoutingTest {
         // ORGANIZER can read admin events, ADMIN can list bookings
         assertThat(get("/api/v1/admin/events", "organizer-token").statusCode()).isEqualTo(200);
         assertThat(get("/api/v1/bookings", "admin-token").statusCode()).isEqualTo(200);
+
+        // Audit endpoints are strictly ADMIN-only (FR-020)
+        assertThat(get("/api/v1/admin/audit", "organizer-token").statusCode()).isEqualTo(403);
+        assertThat(get("/api/v1/admin/bookings/audit", "organizer-token").statusCode()).isEqualTo(403);
+        assertThat(get("/api/v1/admin/payments/audit", "organizer-token").statusCode()).isEqualTo(403);
+        assertThat(get("/api/v1/admin/audit", "admin-token").statusCode()).isEqualTo(200);
+        assertThat(get("/api/v1/admin/bookings/audit", "admin-token").statusCode()).isEqualTo(200);
+        assertThat(get("/api/v1/admin/payments/audit", "admin-token").statusCode()).isEqualTo(200);
     }
 
     @Test
