@@ -86,6 +86,11 @@ public class BookingService {
      */
     public Booking book(Long eventId, Long customerId, String ticketCategory,
                         int quantity, String idempotencyKey, String correlationId) {
+        return book(eventId, customerId, null, ticketCategory, quantity, idempotencyKey, correlationId);
+    }
+
+    public Booking book(Long eventId, Long customerId, String customerSub, String ticketCategory,
+                        int quantity, String idempotencyKey, String correlationId) {
         String normalizedKey = (idempotencyKey == null || idempotencyKey.isBlank())
                 ? null : idempotencyKey.trim();
 
@@ -123,7 +128,7 @@ public class BookingService {
             }
             Instant createdAt = Instant.now(clock);
             Instant expiresAt = createdAt.plus(holdDuration);
-            Booking saved = bookings.save(new Booking(
+            Booking booking = new Booking(
                     eventId,
                     event.title(),
                     customerId,
@@ -132,7 +137,9 @@ public class BookingService {
                     event.price(),
                     normalizedKey,
                     expiresAt,
-                    createdAt));
+                    createdAt);
+            booking.assignCustomerSub(customerSub);
+            Booking saved = bookings.save(booking);
             if (eventProducer != null) {
                 eventProducer.recordBookingCreated(saved, correlationId);
             }
@@ -214,6 +221,20 @@ public class BookingService {
     public Booking get(Long id) {
         return bookings.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Booking " + id + " not found"));
+    }
+
+    /** Strictly scoped listing for the authenticated JWT subject (FR-013, §7.2). */
+    public Page<Booking> listForCustomerSub(String customerSub, BookingStatus statusFilter, int page, int size) {
+        if (page < 0 || size < 1 || size > MAX_PAGE_SIZE) {
+            throw new IllegalArgumentException("page must be >= 0 and size between 1 and " + MAX_PAGE_SIZE);
+        }
+        Pageable pageable = PageRequest.of(
+                page,
+                size,
+                Sort.by(Sort.Direction.DESC, "createdAt").and(Sort.by(Sort.Direction.DESC, "id")));
+        return statusFilter == null
+                ? bookings.findByCustomerSub(customerSub, pageable)
+                : bookings.findByCustomerSubAndStatus(customerSub, statusFilter, pageable);
     }
 
     /** Bounded paginated listing, newest first (§7.2). */

@@ -42,6 +42,11 @@ public class TicketService {
      */
     public List<Ticket> issueForBooking(Long bookingId, Long customerId, Long eventId, String eventTitle,
                                         String ticketCategory, int quantity, String correlationId) {
+        return issueForBooking(bookingId, customerId, null, eventId, eventTitle, ticketCategory, quantity, correlationId);
+    }
+
+    public List<Ticket> issueForBooking(Long bookingId, Long customerId, String customerSub, Long eventId,
+                                        String eventTitle, String ticketCategory, int quantity, String correlationId) {
         if (quantity < 1) {
             throw new IllegalArgumentException("quantity must be at least 1");
         }
@@ -53,7 +58,9 @@ public class TicketService {
         String title = eventTitle == null ? "Event " + eventId : eventTitle;
         List<Ticket> issued = new ArrayList<>();
         for (int seq = 1; seq <= quantity; seq++) {
-            issued.add(tickets.save(new Ticket(bookingId, seq, customerId, eventId, title, category, now)));
+            Ticket ticket = new Ticket(bookingId, seq, customerId, eventId, title, category, now);
+            ticket.assignCustomerSub(customerSub);
+            issued.add(tickets.save(ticket));
         }
         outbox.enqueue("TicketIssued", issuedTopic, "booking-" + bookingId, correlationId,
                 new TicketIssuedPayload(bookingId, customerId, eventId, title, category, quantity));
@@ -86,6 +93,16 @@ public class TicketService {
     @Transactional(readOnly = true)
     public Ticket get(Long id) {
         return tickets.findById(id).orElseThrow(() -> new TicketNotFoundException("Ticket " + id + " not found"));
+    }
+
+    @Transactional(readOnly = true)
+    public Page<Ticket> listForCustomerSub(String customerSub, int page, int size) {
+        if (page < 0 || size < 1 || size > MAX_PAGE_SIZE) {
+            throw new IllegalArgumentException("page must be >= 0 and size between 1 and " + MAX_PAGE_SIZE);
+        }
+        Pageable pageable = PageRequest.of(page, size,
+                Sort.by(Sort.Direction.DESC, "issuedAt").and(Sort.by(Sort.Direction.ASC, "id")));
+        return tickets.findByCustomerSub(customerSub, pageable);
     }
 
     @Transactional(readOnly = true)

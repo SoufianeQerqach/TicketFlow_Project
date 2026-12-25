@@ -2,6 +2,7 @@ package com.ticketflow.bookingservice;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -23,6 +24,9 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import org.springframework.security.oauth2.jwt.JwtDecoder;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
@@ -45,6 +49,9 @@ class EventClientContractTest {
 
     @Autowired
     MockMvc mockMvc;
+
+    @MockitoBean
+    JwtDecoder jwtDecoder;
 
     @DynamicPropertySource
     static void eventServiceUrl(DynamicPropertyRegistry registry) {
@@ -143,7 +150,9 @@ class EventClientContractTest {
 
     @Test
     void bookingWorksEndToEndWithTheRealClient() throws Exception {
-        mockMvc.perform(post("/api/v1/bookings").contentType(MediaType.APPLICATION_JSON)
+        mockMvc.perform(post("/api/v1/bookings")
+                        .with(jwt().authorities(new SimpleGrantedAuthority("ROLE_CLIENT")))
+                        .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"eventId\":5,\"customerId\":42,\"quantity\":2}"))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.eventTitle").value("Jazz night"))
@@ -153,11 +162,15 @@ class EventClientContractTest {
     @Test
     void aFailingOrSlowEventServiceGives503AndAMissingOneGives404() throws Exception {
         for (int broken : new int[] {3, 4}) {
-            mockMvc.perform(post("/api/v1/bookings").contentType(MediaType.APPLICATION_JSON)
+            mockMvc.perform(post("/api/v1/bookings")
+                            .with(jwt().authorities(new SimpleGrantedAuthority("ROLE_CLIENT")))
+                            .contentType(MediaType.APPLICATION_JSON)
                             .content("{\"eventId\":" + broken + ",\"customerId\":42,\"quantity\":1}"))
                     .andExpect(status().isServiceUnavailable());
         }
-        mockMvc.perform(post("/api/v1/bookings").contentType(MediaType.APPLICATION_JSON)
+        mockMvc.perform(post("/api/v1/bookings")
+                        .with(jwt().authorities(new SimpleGrantedAuthority("ROLE_CLIENT")))
+                        .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"eventId\":2,\"customerId\":42,\"quantity\":1}"))
                 .andExpect(status().isNotFound());
     }

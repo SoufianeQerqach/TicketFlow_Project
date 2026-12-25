@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
@@ -14,7 +15,6 @@ import com.jayway.jsonpath.JsonPath;
 import com.ticketflow.bookingservice.clients.EventClient;
 import com.ticketflow.bookingservice.clients.EventView;
 import com.ticketflow.bookingservice.entities.Booking;
-import com.ticketflow.bookingservice.entities.BookingStatus;
 import com.ticketflow.bookingservice.entities.OutboxEvent;
 import com.ticketflow.bookingservice.repos.BookingRepo;
 import com.ticketflow.bookingservice.repos.OutboxEventRepo;
@@ -37,8 +37,11 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.request.RequestPostProcessor;
 
 @SpringBootTest(properties = {
         "eureka.client.enabled=false",
@@ -66,7 +69,18 @@ class BookingApiTest {
     @MockitoBean
     EventClient events;
 
-    // ---- helpers ----
+    @MockitoBean
+    JwtDecoder jwtDecoder;
+
+    private static RequestPostProcessor clientJwt(String sub) {
+        return jwt().authorities(new SimpleGrantedAuthority("ROLE_CLIENT"))
+                .jwt(j -> j.subject(sub));
+    }
+
+    private static RequestPostProcessor adminJwt() {
+        return jwt().authorities(new SimpleGrantedAuthority("ROLE_ADMIN"))
+                .jwt(j -> j.subject("admin-1"));
+    }
 
     private Long eventWith(int capacity, String price, String status, Instant startsAt) {
         Long id = EVENT_IDS.incrementAndGet();
@@ -89,26 +103,24 @@ class BookingApiTest {
     }
 
     private int book(Long eventId, long customerId, int quantity) throws Exception {
-        return mockMvc.perform(post("/api/v1/bookings")
+        return mockMvc.perform(post("/api/v1/bookings").with(clientJwt("sub-" + customerId))
                         .contentType(MediaType.APPLICATION_JSON).content(body(eventId, customerId, quantity)))
                 .andReturn().getResponse().getStatus();
     }
 
     private Integer bookedId(Long eventId, long customerId, int quantity) throws Exception {
-        String json = mockMvc.perform(post("/api/v1/bookings")
+        String json = mockMvc.perform(post("/api/v1/bookings").with(clientJwt("sub-" + customerId))
                         .contentType(MediaType.APPLICATION_JSON).content(body(eventId, customerId, quantity)))
                 .andExpect(status().isCreated())
                 .andReturn().getResponse().getContentAsString();
         return JsonPath.read(json, "$.id");
     }
 
-    // ---- booking & outbox semantics ----
-
     @Test
     void booksSeatsSnapshotsPriceAndEmitsBookingCreatedNotConfirmed() throws Exception {
         Long event = publishedEvent(10);
 
-        String json = mockMvc.perform(post("/api/v1/bookings")
+        String json = mockMvc.perform(post("/api/v1/bookings").with(clientJwt("sub-42"))
                         .header("X-Correlation-Id", "corr-test-123")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(body(event, 42, 2)))
@@ -134,11 +146,14 @@ class BookingApiTest {
         assertThat(recorded.getFirst().getCorrelationId()).isEqualTo("corr-test-123");
         assertThat(recorded.getFirst().getPayload()).contains("\"schemaVersion\":\"1.0\"");
 
-        // Confirming transitions to CONFIRMED and emits BookingConfirmed once (idempotent on retry)
-        mockMvc.perform(post("/api/v1/bookings/{id}/confirm", bookingId))
+        // CLIENT cannot manually confirm a booking (ADMIN only)
+        mockMvc.perform(post("/api/v1/bookings/{id}/confirm", bookingId).with(clientJwt("sub-42")))
+                .andExpect(status().isForbidden());
+
+        mockMvc.perform(post("/api/v1/bookings/{id}/confirm", bookingId).with(adminJwt()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("CONFIRMED"));
-        mockMvc.perform(post("/api/v1/bookings/{id}/confirm", bookingId))
+        mockMvc.perform(post("/api/v1/bookings/{id}/confirm", bookingId).with(adminJwt()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("CONFIRMED"));
 
@@ -154,7 +169,7 @@ class BookingApiTest {
         Long event = publishedEvent(2);
         String key = "idem-" + UUID.randomUUID();
 
-        String first = mockMvc.perform(post("/api/v1/bookings")
+        String first = mockMvc.perform(post("/api/v1/bookings").with(clientJwt("sub-42"))
                         .header("Idempotency-Key", key)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(body(event, 42, 2)))
@@ -162,16 +177,14 @@ class BookingApiTest {
                 .andReturn().getResponse().getContentAsString();
         Integer firstId = JsonPath.read(first, "$.id");
 
-        // Same Idempotency-Key with same payload returns the exact same booking even though capacity is full!
-        mockMvc.perform(post("/api/v1/bookings")
+        mockMvc.perform(post("/api/v1/bookings").with(clientJwt("sub-42"))
                         .header("Idempotency-Key", key)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(body(event, 42, 2)))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.id").value(firstId));
 
-        // Same Idempotency-Key with different quantity is rejected with 409 Conflict
-        mockMvc.perform(post("/api/v1/bookings")
+        mockMvc.perform(post("/api/v1/bookings").with(clientJwt("sub-42"))
                         .header("Idempotency-Key", key)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(body(event, 42, 1)))
@@ -182,11 +195,9 @@ class BookingApiTest {
     void overduePendingBookingExpiresAndRestoresSeatInventory() throws Exception {
         Long event = publishedEvent(2);
 
-        // Insert an already-overdue booking through repository after reserving seats
         Integer bookingId = bookedId(event, 42, 2);
-        assertThat(book(event, 99, 1)).isEqualTo(409); // sold out
+        assertThat(book(event, 99, 1)).isEqualTo(409);
 
-        // Force expiresAt into the past to simulate hold timeout
         Booking saved = bookingRepo.findById(bookingId.longValue()).orElseThrow();
         org.springframework.test.util.ReflectionTestUtils.setField(
                 saved, "expiresAt", Instant.now().minus(1, ChronoUnit.MINUTES));
@@ -195,11 +206,10 @@ class BookingApiTest {
         int expired = bookingService.expireOverdueBookings();
         assertThat(expired).isGreaterThanOrEqualTo(1);
 
-        mockMvc.perform(get("/api/v1/bookings/{id}", bookingId))
+        mockMvc.perform(get("/api/v1/bookings/{id}", bookingId).with(clientJwt("sub-42")))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("EXPIRED"));
 
-        // Seats are restored and can be booked by another customer!
         assertThat(book(event, 99, 2)).isEqualTo(201);
     }
 
@@ -210,10 +220,10 @@ class BookingApiTest {
         assertThat(book(event, 42, 0)).isEqualTo(400);
         assertThat(book(event, 42, 11)).isEqualTo(400);
         assertThat(book(event, 0, 1)).isEqualTo(400);
-        mockMvc.perform(post("/api/v1/bookings")
+        mockMvc.perform(post("/api/v1/bookings").with(clientJwt("sub-42"))
                         .contentType(MediaType.APPLICATION_JSON).content("{\"customerId\":42,\"quantity\":1}"))
                 .andExpect(status().isBadRequest());
-        mockMvc.perform(post("/api/v1/bookings")
+        mockMvc.perform(post("/api/v1/bookings").with(clientJwt("sub-42"))
                         .contentType(MediaType.APPLICATION_JSON).content("{\"eventId\":" + event + ",\"quantity\":1}"))
                 .andExpect(status().isBadRequest());
     }
@@ -250,8 +260,6 @@ class BookingApiTest {
         assertThat(book(failing, 42, 1)).isEqualTo(503);
     }
 
-    // ---- seats ----
-
     @Test
     void neverSellsMoreSeatsThanTheCapacity() throws Exception {
         Long event = publishedEvent(3);
@@ -268,12 +276,13 @@ class BookingApiTest {
         Integer id = bookedId(event, 42, 2);
         assertThat(book(event, 42, 1)).isEqualTo(409);
 
-        mockMvc.perform(post("/api/v1/bookings/{id}/cancel", id))
+        mockMvc.perform(post("/api/v1/bookings/{id}/cancel", id).with(clientJwt("sub-42")))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("CANCELLED"));
 
         assertThat(book(event, 42, 2)).isEqualTo(201);
-        mockMvc.perform(post("/api/v1/bookings/{id}/cancel", id)).andExpect(status().isConflict());
+        mockMvc.perform(post("/api/v1/bookings/{id}/cancel", id).with(clientJwt("sub-42")))
+                .andExpect(status().isConflict());
         assertThat(book(event, 42, 1)).isEqualTo(409);
     }
 
@@ -312,40 +321,43 @@ class BookingApiTest {
         }
     }
 
-    // ---- reading & /me/bookings ----
-
     @Test
     void readsABookingAndAnUnknownOneIs404() throws Exception {
         Long event = publishedEvent(10);
         Integer id = bookedId(event, 42, 1);
 
-        mockMvc.perform(get("/api/v1/bookings/{id}", id))
+        mockMvc.perform(get("/api/v1/bookings/{id}", id).with(clientJwt("sub-42")))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.eventId").value(event));
-        mockMvc.perform(get("/api/v1/bookings/{id}", 987654)).andExpect(status().isNotFound());
-        mockMvc.perform(post("/api/v1/bookings/{id}/cancel", 987654)).andExpect(status().isNotFound());
+        mockMvc.perform(get("/api/v1/bookings/{id}", 987654).with(clientJwt("sub-42")))
+                .andExpect(status().isNotFound());
+        mockMvc.perform(post("/api/v1/bookings/{id}/cancel", 987654).with(clientJwt("sub-42")))
+                .andExpect(status().isNotFound());
     }
 
     @Test
-    void listsPaginatedBookingsAndEnforcesAuthenticatedIdentityOnMeEndpoint() throws Exception {
+    void listsPaginatedBookingsAndEnforcesJwtSubjectOnMeEndpoint() throws Exception {
         Long event = publishedEvent(10);
         long customer = 7000 + EVENT_IDS.incrementAndGet();
         bookedId(event, customer, 1);
         bookedId(event, customer, 2);
         bookedId(event, customer + 1, 1);
 
-        mockMvc.perform(get("/api/v1/bookings").param("customerId", String.valueOf(customer)))
+        // CLIENT cannot list all bookings (ADMIN only)
+        mockMvc.perform(get("/api/v1/bookings").with(clientJwt("sub-" + customer)))
+                .andExpect(status().isForbidden());
+
+        mockMvc.perform(get("/api/v1/bookings").with(adminJwt()).param("customerId", String.valueOf(customer)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.content.length()").value(2))
                 .andExpect(jsonPath("$.totalElements").value(2));
 
-        // /api/v1/me/bookings rejects unauthenticated calls even if ?customerId is passed
+        // Anonymous rejected on /api/v1/me/bookings
         mockMvc.perform(get("/api/v1/me/bookings").param("customerId", String.valueOf(customer)))
                 .andExpect(status().isUnauthorized());
 
-        // /api/v1/me/bookings isolates strictly to X-Authenticated-Customer-Id
-        mockMvc.perform(get("/api/v1/me/bookings")
-                        .header("X-Authenticated-Customer-Id", String.valueOf(customer)))
+        // /api/v1/me/bookings isolates strictly to the verified JWT subject
+        mockMvc.perform(get("/api/v1/me/bookings").with(clientJwt("sub-" + customer)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.totalElements").value(2));
     }

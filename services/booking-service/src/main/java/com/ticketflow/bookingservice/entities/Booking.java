@@ -34,6 +34,9 @@ public class Booking {
     @Column(name = "customer_id", nullable = false)
     private Long customerId;
 
+    @Column(name = "customer_sub", length = 100)
+    private String customerSub;
+
     @Column(name = "ticket_category", nullable = false, length = 80)
     private String ticketCategory = DEFAULT_TICKET_CATEGORY;
 
@@ -130,10 +133,17 @@ public class Booking {
         this.status = BookingStatus.CANCELLED;
     }
 
+    public void assignCustomerSub(String customerSub) {
+        if (this.customerSub == null && customerSub != null && !customerSub.isBlank()) {
+            this.customerSub = customerSub.trim();
+        }
+    }
+
     public Long getId() { return id; }
     public Long getEventId() { return eventId; }
     public String getEventTitle() { return eventTitle; }
     public Long getCustomerId() { return customerId; }
+    public String getCustomerSub() { return customerSub; }
     public String getTicketCategory() { return ticketCategory; }
     public int getQuantity() { return quantity; }
     public BigDecimal getUnitPrice() { return unitPrice; }

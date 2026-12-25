@@ -78,6 +78,7 @@ public class BookingEventProducer {
                 booking.getEventId(),
                 booking.getEventTitle(),
                 booking.getCustomerId(),
+                booking.getCustomerSub(),
                 booking.getTicketCategory(),
                 booking.getQuantity(),
                 booking.getTotalPrice(),

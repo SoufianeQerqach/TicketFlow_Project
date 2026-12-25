@@ -8,6 +8,7 @@ public record BookingEvent(
         Long eventId,
         String eventTitle,
         Long customerId,
+        String customerSub,
         String ticketCategory,
         int quantity,
         BigDecimal totalPrice,

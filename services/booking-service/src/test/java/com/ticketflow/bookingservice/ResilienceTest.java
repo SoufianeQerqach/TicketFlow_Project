@@ -1,6 +1,7 @@
 package com.ticketflow.bookingservice;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 
 import com.sun.net.httpserver.HttpExchange;
@@ -19,6 +20,9 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import org.springframework.security.oauth2.jwt.JwtDecoder;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
@@ -46,6 +50,9 @@ class ResilienceTest {
 
     @Autowired
     MockMvc mockMvc;
+
+    @MockitoBean
+    JwtDecoder jwtDecoder;
 
     @DynamicPropertySource
     static void eventServiceUrl(DynamicPropertyRegistry registry) {
@@ -106,7 +113,9 @@ class ResilienceTest {
 
     private int book(long eventId) throws Exception {
         String body = "{\"eventId\":" + eventId + ",\"customerId\":42,\"quantity\":1}";
-        return mockMvc.perform(post("/api/v1/bookings").contentType(MediaType.APPLICATION_JSON).content(body))
+        return mockMvc.perform(post("/api/v1/bookings")
+                        .with(jwt().authorities(new SimpleGrantedAuthority("ROLE_CLIENT")))
+                        .contentType(MediaType.APPLICATION_JSON).content(body))
                 .andReturn().getResponse().getStatus();
     }
 

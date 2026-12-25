@@ -19,6 +19,9 @@ public class Customer {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
+    @Column(name = "external_id", unique = true, length = 100)
+    private String externalId;
+
     @Column(name = "first_name", nullable = false, length = 100)
     private String firstName;
 
@@ -49,6 +52,11 @@ public class Customer {
     }
 
     public Customer(String firstName, String lastName, String email, String phone) {
+        this(null, firstName, lastName, email, phone);
+    }
+
+    public Customer(String externalId, String firstName, String lastName, String email, String phone) {
+        this.externalId = externalId;
         this.firstName = firstName;
         this.lastName = lastName;
         this.email = email;
@@ -83,6 +91,7 @@ public class Customer {
     }
 
     public Long getId() { return id; }
+    public String getExternalId() { return externalId; }
     public String getFirstName() { return firstName; }
     public String getLastName() { return lastName; }
     public String getEmail() { return email; }

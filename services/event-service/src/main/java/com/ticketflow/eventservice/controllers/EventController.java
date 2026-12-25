@@ -55,8 +55,12 @@ public class EventController {
     }
 
     @PostMapping
-    public ResponseEntity<EventResponse> create(@Valid @RequestBody EventRequest request) {
-        EventResponse created = EventResponse.from(service.create(request));
+    public ResponseEntity<EventResponse> create(
+            @Valid @RequestBody EventRequest request,
+            @org.springframework.security.core.annotation.AuthenticationPrincipal org.springframework.security.oauth2.jwt.Jwt jwt,
+            @RequestHeader(name = "X-Correlation-Id", required = false) String correlationId) {
+        String ownerSub = jwt != null ? jwt.getSubject() : null;
+        EventResponse created = EventResponse.from(service.create(request, ownerSub, correlationId));
         URI location = ServletUriComponentsBuilder.fromCurrentContextPath()
                 .path("/api/v1/admin/events/{id}")
                 .buildAndExpand(created.id())
@@ -65,8 +69,11 @@ public class EventController {
     }
 
     @PutMapping("/{id}")
-    public EventResponse update(@PathVariable Long id, @Valid @RequestBody EventRequest request) {
-        return EventResponse.from(service.update(id, request));
+    public EventResponse update(
+            @PathVariable Long id,
+            @Valid @RequestBody EventRequest request,
+            @RequestHeader(name = "X-Correlation-Id", required = false) String correlationId) {
+        return EventResponse.from(service.update(id, request, correlationId));
     }
 
     @PostMapping("/{id}/publish")
@@ -84,7 +91,9 @@ public class EventController {
     }
 
     @PostMapping("/{id}/archive")
-    public EventResponse archive(@PathVariable Long id) {
-        return EventResponse.from(service.archive(id));
+    public EventResponse archive(
+            @PathVariable Long id,
+            @RequestHeader(name = "X-Correlation-Id", required = false) String correlationId) {
+        return EventResponse.from(service.archive(id, correlationId));
     }
 }

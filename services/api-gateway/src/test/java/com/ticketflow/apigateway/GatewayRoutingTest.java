@@ -1,6 +1,8 @@
 package com.ticketflow.apigateway;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.when;
 
 import com.sun.net.httpserver.HttpServer;
 import java.io.IOException;
@@ -12,13 +14,21 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
+import java.time.Instant;
+import java.util.List;
+import java.util.Map;
 import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.security.oauth2.jwt.ReactiveJwtDecoder;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import reactor.core.publisher.Mono;
 
 @SpringBootTest(
         webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
@@ -28,6 +38,9 @@ class GatewayRoutingTest {
     private static final AtomicReference<String> lastBackendPath = new AtomicReference<>();
     private static final AtomicReference<String> lastCorrelationHeader = new AtomicReference<>();
     private static final HttpServer backend = startBackend();
+
+    @MockitoBean
+    ReactiveJwtDecoder jwtDecoder;
 
     private static HttpServer startBackend() {
         try {
@@ -60,6 +73,26 @@ class GatewayRoutingTest {
         registry.add("spring.cloud.discovery.client.simple.instances.notification-service[0].uri", () -> url);
     }
 
+    @BeforeEach
+    void stubJwtDecoder() {
+        when(jwtDecoder.decode(anyString())).thenAnswer(inv -> {
+            String token = inv.getArgument(0);
+            List<String> roles = switch (token) {
+                case "admin-token" -> List.of("ADMIN");
+                case "organizer-token" -> List.of("ORGANIZER");
+                default -> List.of("CLIENT");
+            };
+            Jwt jwt = Jwt.withTokenValue(token)
+                    .header("alg", "none")
+                    .subject("sub-" + token)
+                    .issuedAt(Instant.now())
+                    .expiresAt(Instant.now().plusSeconds(300))
+                    .claim("realm_access", Map.of("roles", roles))
+                    .build();
+            return Mono.just(jwt);
+        });
+    }
+
     @AfterAll
     static void stopBackend() {
         backend.stop(0);
@@ -71,15 +104,40 @@ class GatewayRoutingTest {
     private final HttpClient client = HttpClient.newHttpClient();
 
     private HttpResponse<String> get(String path) throws Exception {
-        HttpRequest request = HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + path))
-                .GET()
-                .build();
-        return client.send(request, HttpResponse.BodyHandlers.ofString());
+        return get(path, null);
+    }
+
+    private HttpResponse<String> get(String path, String bearerToken) throws Exception {
+        HttpRequest.Builder builder = HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + path)).GET();
+        if (bearerToken != null) {
+            builder.header("Authorization", "Bearer " + bearerToken);
+        }
+        return client.send(builder.build(), HttpResponse.BodyHandlers.ofString());
     }
 
     @Test
-    void forwardsVersionedCustomerEventAndBookingRoutesAndPropagatesCorrelationId() throws Exception {
-        HttpResponse<String> response = get("/api/v1/customers/1");
+    void publicCatalogAndVerifyAreAccessibleWithoutToken() throws Exception {
+        assertThat(get("/api/v1/events").statusCode()).isEqualTo(200);
+        assertThat(get("/api/v1/tickets/verify/abc").statusCode()).isEqualTo(200);
+    }
+
+    @Test
+    void protectedRoutesRejectAnonymousRequestsAndWrongRoles() throws Exception {
+        assertThat(get("/api/v1/customers/1").statusCode()).isEqualTo(401);
+        assertThat(get("/api/v1/bookings").statusCode()).isEqualTo(401);
+
+        // CLIENT cannot list all bookings (ADMIN only) or read admin events (ORGANIZER/ADMIN)
+        assertThat(get("/api/v1/bookings", "client-token").statusCode()).isEqualTo(403);
+        assertThat(get("/api/v1/admin/events", "client-token").statusCode()).isEqualTo(403);
+
+        // ORGANIZER can read admin events, ADMIN can list bookings
+        assertThat(get("/api/v1/admin/events", "organizer-token").statusCode()).isEqualTo(200);
+        assertThat(get("/api/v1/bookings", "admin-token").statusCode()).isEqualTo(200);
+    }
+
+    @Test
+    void forwardsVersionedRoutesAndPropagatesCorrelationIdForAuthenticatedUser() throws Exception {
+        HttpResponse<String> response = get("/api/v1/customers/1", "client-token");
 
         assertThat(response.statusCode()).isEqualTo(200);
         assertThat(response.body()).contains("Sara");
@@ -88,28 +146,15 @@ class GatewayRoutingTest {
         assertThat(lastCorrelationHeader.get())
                 .isEqualTo(response.headers().firstValue("X-Correlation-Id").orElseThrow());
 
-        assertThat(get("/api/v1/events").statusCode()).isEqualTo(200);
-        assertThat(get("/api/v1/bookings").statusCode()).isEqualTo(200);
-        assertThat(get("/api/v1/payments/1").statusCode()).isEqualTo(200);
-        assertThat(get("/api/v1/tickets/verify/abc").statusCode()).isEqualTo(200);
-    }
-
-    @Test
-    void internalNotificationServiceIsNotExposed() throws Exception {
-        assertThat(get("/api/v1/notifications").statusCode()).isEqualTo(404);
-    }
-
-    @Test
-    void addsTheGatewayResponseHeader() throws Exception {
-        HttpResponse<String> response = get("/api/v1/customers");
-
+        assertThat(get("/api/v1/payments/1", "client-token").statusCode()).isEqualTo(200);
         assertThat(response.headers().firstValue("X-Served-By")).contains("api-gateway");
     }
 
     @Test
-    void doesNotExposeUnmappedOrAutomaticDiscoveryLocatorPaths() throws Exception {
-        assertThat(get("/api/unknown").statusCode()).isEqualTo(404);
-        assertThat(get("/customer-service/api/v1/customers").statusCode()).isEqualTo(404);
+    void internalNotificationServiceAndUnmappedPathsAreNotExposed() throws Exception {
+        assertThat(get("/api/v1/notifications", "admin-token").statusCode()).isEqualTo(404);
+        assertThat(get("/api/unknown", "admin-token").statusCode()).isEqualTo(404);
+        assertThat(get("/customer-service/api/v1/customers", "admin-token").statusCode()).isEqualTo(404);
     }
 
     @Test

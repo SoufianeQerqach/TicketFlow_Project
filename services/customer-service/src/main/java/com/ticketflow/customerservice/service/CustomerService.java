@@ -39,6 +39,47 @@ public class CustomerService {
         return repo.findById(id).orElseThrow(() -> new CustomerNotFoundException(id));
     }
 
+    /** Loads or creates the business profile linked to an authenticated OIDC subject (FR-005). */
+    public Customer getOrCreateByExternalId(String externalId, String firstName, String lastName, String email) {
+        return repo.findByExternalId(externalId).orElseGet(() -> {
+            String normalizedEmail = normalize(email != null ? email : externalId + "@ticketflow.local");
+            if (repo.existsByEmail(normalizedEmail)) {
+                throw new DuplicateEmailException(normalizedEmail);
+            }
+            return repo.save(new Customer(
+                    externalId,
+                    firstName != null && !firstName.isBlank() ? firstName.trim() : "User",
+                    lastName != null && !lastName.isBlank() ? lastName.trim() : "TicketFlow",
+                    normalizedEmail,
+                    null));
+        });
+    }
+
+    public Customer updateByExternalId(String externalId, CustomerRequest request) {
+        Customer customer = repo.findByExternalId(externalId)
+                .orElseThrow(() -> new CustomerNotFoundException(-1L));
+        String email = normalize(request.email());
+        if (!customer.getEmail().equals(email) && repo.existsByEmail(email)) {
+            throw new DuplicateEmailException(email);
+        }
+        customer.update(request.firstName().trim(), request.lastName().trim(), email, request.phone());
+        return customer;
+    }
+
+    public Customer updatePreferencesByExternalId(String externalId, NotificationPreferencesRequest request) {
+        Customer customer = repo.findByExternalId(externalId)
+                .orElseThrow(() -> new CustomerNotFoundException(-1L));
+        customer.updatePreferences(request.emailNotificationsEnabled(), request.telegramNotificationsEnabled());
+        return customer;
+    }
+
+    public Customer closeByExternalId(String externalId) {
+        Customer customer = repo.findByExternalId(externalId)
+                .orElseThrow(() -> new CustomerNotFoundException(-1L));
+        customer.closeAccount();
+        return customer;
+    }
+
     @Transactional(readOnly = true)
     public Page<Customer> list(String email, int page, int size) {
         if (page < 0 || size < 1 || size > MAX_PAGE_SIZE) {

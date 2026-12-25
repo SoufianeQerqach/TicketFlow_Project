@@ -8,6 +8,6 @@ public record BookingEnvelope(String eventId, String eventType, String correlati
 
     @JsonIgnoreProperties(ignoreUnknown = true)
     public record Payload(Long bookingId, Long eventId, String eventTitle, Long customerId,
-                          String ticketCategory, int quantity, String status) {
+                          String customerSub, String ticketCategory, int quantity, String status) {
     }
 }

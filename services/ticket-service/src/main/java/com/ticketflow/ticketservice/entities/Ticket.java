@@ -39,6 +39,9 @@ public class Ticket {
     @Column(name = "customer_id", nullable = false)
     private Long customerId;
 
+    @Column(name = "customer_sub", length = 100)
+    private String customerSub;
+
     @Column(name = "event_id", nullable = false)
     private Long eventId;
 
@@ -97,11 +100,18 @@ public class Ticket {
         return false;
     }
 
+    public void assignCustomerSub(String customerSub) {
+        if (this.customerSub == null && customerSub != null && !customerSub.isBlank()) {
+            this.customerSub = customerSub.trim();
+        }
+    }
+
     public Long getId() { return id; }
     public String getCode() { return code; }
     public Long getBookingId() { return bookingId; }
     public int getSequenceNumber() { return sequenceNumber; }
     public Long getCustomerId() { return customerId; }
+    public String getCustomerSub() { return customerSub; }
     public Long getEventId() { return eventId; }
     public String getEventTitle() { return eventTitle; }
     public String getTicketCategory() { return ticketCategory; }

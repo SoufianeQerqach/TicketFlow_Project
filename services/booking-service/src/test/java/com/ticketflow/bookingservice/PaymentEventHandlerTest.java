@@ -36,6 +36,7 @@ class PaymentEventHandlerTest {
     @Autowired BookingRepo bookingRepo;
     @Autowired OutboxEventRepo outbox;
     @MockitoBean EventClient events;
+    @MockitoBean org.springframework.security.oauth2.jwt.JwtDecoder jwtDecoder;
 
     private Booking pendingBooking() {
         Long eventId = EVENT_IDS.incrementAndGet();

@@ -22,7 +22,7 @@ spring:
             - id: event-service
               uri: lb://event-service
               predicates:
-                - Path=/api/v1/events/**
+                - Path=/api/v1/events/**, /api/v1/admin/events/**
             - id: booking-service
               uri: lb://booking-service
               predicates:

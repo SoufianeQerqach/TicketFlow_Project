@@ -1,5 +1,6 @@
 package com.ticketflow.eventservice.service;
 
+import com.ticketflow.eventservice.audit.AuditService;
 import com.ticketflow.eventservice.dto.EventRequest;
 import com.ticketflow.eventservice.dto.EventSearchFilter;
 import com.ticketflow.eventservice.entities.Event;
@@ -22,20 +23,31 @@ public class EventService {
 
     private final EventRepo repo;
     private final EventDomainEventProducer eventProducer;
+    private final AuditService auditService;
 
     public EventService(EventRepo repo) {
-        this(repo, null);
+        this(repo, null, null);
+    }
+
+    public EventService(EventRepo repo, EventDomainEventProducer eventProducer) {
+        this(repo, eventProducer, null);
     }
 
     @Autowired
     public EventService(EventRepo repo,
-                        @Autowired(required = false) EventDomainEventProducer eventProducer) {
+                        @Autowired(required = false) EventDomainEventProducer eventProducer,
+                        @Autowired(required = false) AuditService auditService) {
         this.repo = repo;
         this.eventProducer = eventProducer;
+        this.auditService = auditService;
     }
 
     public Event create(EventRequest request) {
-        return repo.save(new Event(
+        return create(request, null, null);
+    }
+
+    public Event create(EventRequest request, String ownerSub, String correlationId) {
+        Event event = new Event(
                 request.title(),
                 request.summary(),
                 request.description(),
@@ -44,7 +56,11 @@ public class EventService {
                 request.organizerName(),
                 request.startsAt(),
                 request.price(),
-                request.capacity()));
+                request.capacity());
+        event.assignOwner(ownerSub);
+        Event saved = repo.save(event);
+        audit("CREATE_EVENT", saved.getId(), correlationId);
+        return saved;
     }
 
     /** Internal/admin lookup: returns the event regardless of status (DRAFT, PUBLISHED, CLOSED, ARCHIVED). */
@@ -84,6 +100,10 @@ public class EventService {
     }
 
     public Event update(Long id, EventRequest request) {
+        return update(id, request, null);
+    }
+
+    public Event update(Long id, EventRequest request, String correlationId) {
         Event event = getForAdmin(id);
         event.update(
                 request.title(),
@@ -95,6 +115,7 @@ public class EventService {
                 request.startsAt(),
                 request.price(),
                 request.capacity());
+        audit("UPDATE_EVENT", event.getId(), correlationId);
         return event;
     }
 
@@ -108,6 +129,7 @@ public class EventService {
         if (eventProducer != null) {
             eventProducer.sendEventPublished(event, correlationId);
         }
+        audit("PUBLISH_EVENT", event.getId(), correlationId);
         return event;
     }
 
@@ -121,12 +143,24 @@ public class EventService {
         if (eventProducer != null) {
             eventProducer.sendEventClosed(event, correlationId);
         }
+        audit("CLOSE_EVENT", event.getId(), correlationId);
         return event;
     }
 
     public Event archive(Long id) {
+        return archive(id, null);
+    }
+
+    public Event archive(Long id, String correlationId) {
         Event event = getForAdmin(id);
         event.archive();
+        audit("ARCHIVE_EVENT", event.getId(), correlationId);
         return event;
+    }
+
+    private void audit(String action, Long eventId, String correlationId) {
+        if (auditService != null && eventId != null) {
+            auditService.record(action, "EVENT", String.valueOf(eventId), correlationId);
+        }
     }
 }

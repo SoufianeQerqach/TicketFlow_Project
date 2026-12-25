@@ -1,0 +1,113 @@
+{
+  "realm": "ticketflow",
+  "enabled": true,
+  "displayName": "TicketFlow",
+  "sslRequired": "external",
+  "registrationAllowed": true,
+  "loginWithEmailAllowed": true,
+  "duplicateEmailsAllowed": false,
+  "roles": {
+    "realm": [
+      {
+        "name": "CLIENT",
+        "description": "Authenticated customer: browse, book, pay, view own bookings and tickets"
+      },
+      {
+        "name": "ORGANIZER",
+        "description": "Event organizer: manage assigned events and validate tickets at the gate"
+      },
+      {
+        "name": "ADMIN",
+        "description": "Platform administrator: full access to catalog, bookings, payments, tickets and audit logs"
+      }
+    ]
+  },
+  "defaultRoles": [
+    "CLIENT"
+  ],
+  "clients": [
+    {
+      "clientId": "ticketflow-web",
+      "name": "TicketFlow Angular Web App",
+      "enabled": true,
+      "publicClient": true,
+      "standardFlowEnabled": true,
+      "directAccessGrantsEnabled": false,
+      "redirectUris": [
+        "http://localhost:4200/*"
+      ],
+      "webOrigins": [
+        "http://localhost:4200"
+      ],
+      "protocol": "openid-connect",
+      "attributes": {
+        "pkce.code.challenge.method": "S256"
+      }
+    },
+    {
+      "clientId": "ticketflow-cli",
+      "name": "TicketFlow Demo / CLI Client",
+      "enabled": true,
+      "publicClient": true,
+      "standardFlowEnabled": false,
+      "directAccessGrantsEnabled": true,
+      "protocol": "openid-connect"
+    }
+  ],
+  "users": [
+    {
+      "username": "client",
+      "email": "client@ticketflow.local",
+      "firstName": "Sara",
+      "lastName": "Client",
+      "enabled": true,
+      "emailVerified": true,
+      "credentials": [
+        {
+          "type": "password",
+          "value": "client123",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "CLIENT"
+      ]
+    },
+    {
+      "username": "organizer",
+      "email": "organizer@ticketflow.local",
+      "firstName": "Karim",
+      "lastName": "Organizer",
+      "enabled": true,
+      "emailVerified": true,
+      "credentials": [
+        {
+          "type": "password",
+          "value": "organizer123",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "ORGANIZER"
+      ]
+    },
+    {
+      "username": "admin",
+      "email": "admin@ticketflow.local",
+      "firstName": "Nadia",
+      "lastName": "Admin",
+      "enabled": true,
+      "emailVerified": true,
+      "credentials": [
+        {
+          "type": "password",
+          "value": "admin123",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "ADMIN"
+      ]
+    }
+  ]
+}

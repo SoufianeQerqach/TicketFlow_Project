@@ -18,4 +18,6 @@ public interface TicketRepo extends JpaRepository<Ticket, Long> {
     Page<Ticket> findByBookingId(Long bookingId, Pageable pageable);
 
     Page<Ticket> findByCustomerId(Long customerId, Pageable pageable);
+
+    Page<Ticket> findByCustomerSub(String customerSub, Pageable pageable);
 }

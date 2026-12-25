@@ -45,6 +45,9 @@ public class Event {
     @Column(name = "organizer_name", length = 150)
     private String organizerName;
 
+    @Column(name = "owner_sub", length = 100)
+    private String ownerSub;
+
     @Column(name = "starts_at", nullable = false)
     private Instant startsAt;
 
@@ -112,6 +115,12 @@ public class Event {
         this.startsAt = startsAt;
         this.price = price;
         this.capacity = capacity;
+    }
+
+    public void assignOwner(String ownerSub) {
+        if (this.ownerSub == null && ownerSub != null && !ownerSub.isBlank()) {
+            this.ownerSub = ownerSub.trim();
+        }
     }
 
     /** DRAFT -> PUBLISHED. */

@@ -31,11 +31,14 @@ public class BookingController {
     @PostMapping
     public ResponseEntity<BookingResponse> create(
             @Valid @RequestBody BookingRequest request,
+            @org.springframework.security.core.annotation.AuthenticationPrincipal org.springframework.security.oauth2.jwt.Jwt jwt,
             @RequestHeader(name = "Idempotency-Key", required = false) String idempotencyKey,
             @RequestHeader(name = "X-Correlation-Id", required = false) String correlationId) {
+        String customerSub = jwt != null ? jwt.getSubject() : null;
         BookingResponse created = BookingResponse.from(service.book(
                 request.eventId(),
                 request.customerId(),
+                customerSub,
                 request.ticketCategory(),
                 request.quantity(),
                 idempotencyKey,

@@ -1,6 +1,7 @@
 package com.ticketflow.paymentservice;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -18,6 +19,9 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import org.springframework.security.oauth2.jwt.JwtDecoder;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
 @SpringBootTest(properties = {
@@ -34,6 +38,7 @@ class PaymentFlowTest {
     @Autowired BookingEventHandler handler;
     @Autowired PaymentAttemptRepo payments;
     @Autowired OutboxEventRepo outbox;
+    @MockitoBean JwtDecoder jwtDecoder;
 
     private static String bookingEvent(String eventId, String type, long bookingId) {
         return """
@@ -57,6 +62,7 @@ class PaymentFlowTest {
 
     private void simulate(Long id, String scenario, int expectedStatus) throws Exception {
         mockMvc.perform(post("/api/v1/payments/{id}/simulate", id)
+                        .with(jwt().authorities(new SimpleGrantedAuthority("ROLE_CLIENT")))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"scenario\":\"" + scenario + "\"}"))
                 .andExpect(status().is(expectedStatus));
@@ -84,7 +90,8 @@ class PaymentFlowTest {
         simulate(id, "SUCCESS", 200);
         simulate(id, "SUCCESS", 200); // idempotent replay
 
-        mockMvc.perform(get("/api/v1/payments/{id}", id))
+        mockMvc.perform(get("/api/v1/payments/{id}", id)
+                        .with(jwt().authorities(new SimpleGrantedAuthority("ROLE_CLIENT"))))
                 .andExpect(jsonPath("$.status").value("SUCCEEDED"));
         assertThat(eventTypes(id)).containsExactly("PaymentSucceeded");
     }
@@ -94,7 +101,8 @@ class PaymentFlowTest {
         Long id = paymentFor(BOOKING_IDS.incrementAndGet());
 
         simulate(id, "FAILURE", 200);
-        mockMvc.perform(get("/api/v1/payments/{id}", id))
+        mockMvc.perform(get("/api/v1/payments/{id}", id)
+                        .with(jwt().authorities(new SimpleGrantedAuthority("ROLE_CLIENT"))))
                 .andExpect(jsonPath("$.status").value("FAILED"))
                 .andExpect(jsonPath("$.failureReason").value("DECLINED_BY_SIMULATED_PROVIDER"));
 
@@ -139,10 +147,17 @@ class PaymentFlowTest {
 
     @Test
     void unknownPaymentIs404AndInvalidScenarioIs400() throws Exception {
-        mockMvc.perform(get("/api/v1/payments/{id}", 987654)).andExpect(status().isNotFound());
+        mockMvc.perform(get("/api/v1/payments/{id}", 987654)
+                        .with(jwt().authorities(new SimpleGrantedAuthority("ROLE_CLIENT"))))
+                .andExpect(status().isNotFound());
         Long id = paymentFor(BOOKING_IDS.incrementAndGet());
         simulate(id, "NOPE", 400);
-        mockMvc.perform(get("/api/v1/payments").param("size", "500")).andExpect(status().isBadRequest());
+        mockMvc.perform(get("/api/v1/payments").param("size", "500")
+                        .with(jwt().authorities(new SimpleGrantedAuthority("ROLE_ADMIN"))))
+                .andExpect(status().isBadRequest());
+        mockMvc.perform(get("/api/v1/payments")
+                        .with(jwt().authorities(new SimpleGrantedAuthority("ROLE_CLIENT"))))
+                .andExpect(status().isForbidden());
     }
 
     private void mockSucceeded(Long id) {

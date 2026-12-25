@@ -1,6 +1,7 @@
 package com.ticketflow.ticketservice;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -18,7 +19,11 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import org.springframework.security.oauth2.jwt.JwtDecoder;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.request.RequestPostProcessor;
 
 @SpringBootTest(properties = {
         "eureka.client.enabled=false",
@@ -34,14 +39,30 @@ class TicketFlowTest {
     @Autowired BookingEventHandler handler;
     @Autowired TicketRepo tickets;
     @Autowired OutboxEventRepo outbox;
+    @MockitoBean JwtDecoder jwtDecoder;
+
+    private static RequestPostProcessor clientJwt(String sub) {
+        return jwt().authorities(new SimpleGrantedAuthority("ROLE_CLIENT"))
+                .jwt(j -> j.subject(sub));
+    }
+
+    private static RequestPostProcessor organizerJwt() {
+        return jwt().authorities(new SimpleGrantedAuthority("ROLE_ORGANIZER"))
+                .jwt(j -> j.subject("org-1"));
+    }
+
+    private static RequestPostProcessor adminJwt() {
+        return jwt().authorities(new SimpleGrantedAuthority("ROLE_ADMIN"))
+                .jwt(j -> j.subject("admin-1"));
+    }
 
     private static String bookingEvent(String eventId, String type, long bookingId, long customerId, int quantity) {
         return """
                 {"eventId":"%s","eventType":"%s","schemaVersion":"1.0","occurredAt":"2030-01-01T10:00:00Z",
                  "aggregateId":"booking-%d","correlationId":"corr-t",
                  "payload":{"bookingId":%d,"eventId":9,"eventTitle":"Jazz night","customerId":%d,
-                            "ticketCategory":"VIP","quantity":%d,"totalPrice":300.00,"status":"CONFIRMED"}}
-                """.formatted(eventId, type, bookingId, bookingId, customerId, quantity);
+                            "customerSub":"sub-%d","ticketCategory":"VIP","quantity":%d,"totalPrice":300.00,"status":"CONFIRMED"}}
+                """.formatted(eventId, type, bookingId, bookingId, customerId, customerId, quantity);
     }
 
     private List<Ticket> issue(long booking, long customer, int quantity) {
@@ -55,8 +76,8 @@ class TicketFlowTest {
         String eventId = UUID.randomUUID().toString();
 
         handler.handleBookingConfirmed(bookingEvent(eventId, "BookingConfirmed", booking, 42, 3));
-        handler.handleBookingConfirmed(bookingEvent(eventId, "BookingConfirmed", booking, 42, 3)); // same event
-        handler.handleBookingConfirmed(bookingEvent(UUID.randomUUID().toString(), "BookingConfirmed", booking, 42, 3)); // other event
+        handler.handleBookingConfirmed(bookingEvent(eventId, "BookingConfirmed", booking, 42, 3));
+        handler.handleBookingConfirmed(bookingEvent(UUID.randomUUID().toString(), "BookingConfirmed", booking, 42, 3));
 
         List<Ticket> issued = tickets.findByBookingId(booking);
         assertThat(issued).hasSize(3);
@@ -80,6 +101,7 @@ class TicketFlowTest {
                 .filter(e -> ("booking-" + booking).equals(e.getAggregateId())).findFirst().orElseThrow();
         assertThat(published.getPayload()).doesNotContain(ticket.getCode());
 
+        // Public verification endpoint (no token needed)
         mockMvc.perform(get("/api/v1/tickets/verify/{code}", ticket.getCode()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.valid").value(true))
@@ -90,14 +112,18 @@ class TicketFlowTest {
     }
 
     @Test
-    void aTicketCanBeUsedOnlyOnce() throws Exception {
+    void aTicketCanBeUsedOnlyOnceByOrganizerOrAdmin() throws Exception {
         Ticket ticket = issue(BOOKING_IDS.incrementAndGet(), 42, 1).getFirst();
 
-        mockMvc.perform(post("/api/v1/tickets/verify/{code}/use", ticket.getCode()))
+        // CLIENT cannot mark a ticket as used
+        mockMvc.perform(post("/api/v1/tickets/verify/{code}/use", ticket.getCode()).with(clientJwt("sub-42")))
+                .andExpect(status().isForbidden());
+
+        mockMvc.perform(post("/api/v1/tickets/verify/{code}/use", ticket.getCode()).with(organizerJwt()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("USED"))
                 .andExpect(jsonPath("$.valid").value(false));
-        mockMvc.perform(post("/api/v1/tickets/verify/{code}/use", ticket.getCode()))
+        mockMvc.perform(post("/api/v1/tickets/verify/{code}/use", ticket.getCode()).with(organizerJwt()))
                 .andExpect(status().isConflict());
     }
 
@@ -116,16 +142,19 @@ class TicketFlowTest {
     }
 
     @Test
-    void myTicketsRequireAnAuthenticatedIdentityAndAreIsolatedPerCustomer() throws Exception {
+    void myTicketsRequireJwtAndAreIsolatedPerSubject() throws Exception {
         long customer = 90000 + BOOKING_IDS.incrementAndGet();
         issue(BOOKING_IDS.incrementAndGet(), customer, 2);
         issue(BOOKING_IDS.incrementAndGet(), customer + 1, 1);
 
         mockMvc.perform(get("/api/v1/me/tickets").param("customerId", String.valueOf(customer)))
                 .andExpect(status().isUnauthorized());
-        mockMvc.perform(get("/api/v1/me/tickets").header("X-Authenticated-Customer-Id", String.valueOf(customer)))
+        mockMvc.perform(get("/api/v1/me/tickets").with(clientJwt("sub-" + customer)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.totalElements").value(2));
-        mockMvc.perform(get("/api/v1/tickets").param("size", "500")).andExpect(status().isBadRequest());
+        mockMvc.perform(get("/api/v1/tickets").with(clientJwt("sub-" + customer)))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(get("/api/v1/tickets").with(adminJwt()).param("size", "500"))
+                .andExpect(status().isBadRequest());
     }
 }

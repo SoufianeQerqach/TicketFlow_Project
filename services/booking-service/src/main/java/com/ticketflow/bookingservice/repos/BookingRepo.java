@@ -15,6 +15,10 @@ public interface BookingRepo extends JpaRepository<Booking, Long> {
 
     Page<Booking> findByCustomerId(Long customerId, Pageable pageable);
 
+    Page<Booking> findByCustomerSub(String customerSub, Pageable pageable);
+
+    Page<Booking> findByCustomerSubAndStatus(String customerSub, BookingStatus status, Pageable pageable);
+
     Page<Booking> findByCustomerIdAndStatus(Long customerId, BookingStatus status, Pageable pageable);
 
     Page<Booking> findByStatus(BookingStatus status, Pageable pageable);

@@ -37,7 +37,7 @@ public class BookingEventHandler {
             return;
         }
         BookingEnvelope.Payload p = event.payload();
-        tickets.issueForBooking(p.bookingId(), p.customerId(), p.eventId(), p.eventTitle(),
+        tickets.issueForBooking(p.bookingId(), p.customerId(), p.customerSub(), p.eventId(), p.eventTitle(),
                 p.ticketCategory(), p.quantity(), event.correlationId());
         log.info("Tickets issued for booking {}", p.bookingId());
     }

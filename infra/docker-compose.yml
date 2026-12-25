@@ -46,6 +46,27 @@ services:
       timeout: 10s
       retries: 5
 
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.0
+    container_name: ticketflow-keycloak
+    command: ["start-dev", "--import-realm"]
+    ports:
+      - "8180:8080"
+    environment:
+      KC_BOOTSTRAP_ADMIN_USERNAME: ${KEYCLOAK_ADMIN:-admin}
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:-admin}
+      KC_HEALTH_ENABLED: "true"
+      KC_HOSTNAME_STRICT: "false"
+    volumes:
+      - ./keycloak/ticketflow-realm.json:/opt/keycloak/data/import/ticketflow-realm.json:ro
+    networks:
+      - ticketflow-net
+    healthcheck:
+      test: ["CMD-SHELL", "exec 3<>/dev/tcp/127.0.0.1/9000; echo -e 'GET /health/ready HTTP/1.1\\r\\nHost: localhost\\r\\nConnection: close\\r\\n\\r\\n' >&3; grep -q '200' <&3"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+
   discovery-server:
     build:
       context: ..
@@ -92,10 +113,13 @@ services:
       DB_PASSWORD: ${POSTGRES_PASSWORD:-ticketflow}
       CONFIG_SERVER_URL: http://config-server:8888
       EUREKA_URL: http://discovery-server:8761/eureka/
+      KEYCLOAK_ISSUER_URI: ${KEYCLOAK_ISSUER_URI:-http://keycloak:8080/realms/ticketflow}
     depends_on:
       postgres:
         condition: service_healthy
       discovery-server:
+        condition: service_healthy
+      keycloak:
         condition: service_healthy
     networks:
       - ticketflow-net
@@ -120,12 +144,15 @@ services:
       CONFIG_SERVER_URL: http://config-server:8888
       EUREKA_URL: http://discovery-server:8761/eureka/
       KAFKA_BOOTSTRAP_SERVERS: kafka:29092
+      KEYCLOAK_ISSUER_URI: ${KEYCLOAK_ISSUER_URI:-http://keycloak:8080/realms/ticketflow}
     depends_on:
       postgres:
         condition: service_healthy
       kafka:
         condition: service_healthy
       discovery-server:
+        condition: service_healthy
+      keycloak:
         condition: service_healthy
     networks:
       - ticketflow-net
@@ -151,6 +178,7 @@ services:
       EUREKA_URL: http://discovery-server:8761/eureka/
       KAFKA_BOOTSTRAP_SERVERS: kafka:29092
       BOOKING_HOLD_DURATION: ${BOOKING_HOLD_DURATION:-15m}
+      KEYCLOAK_ISSUER_URI: ${KEYCLOAK_ISSUER_URI:-http://keycloak:8080/realms/ticketflow}
     depends_on:
       postgres:
         condition: service_healthy
@@ -159,6 +187,8 @@ services:
       discovery-server:
         condition: service_healthy
       event-service:
+        condition: service_healthy
+      keycloak:
         condition: service_healthy
     networks:
       - ticketflow-net
@@ -184,12 +214,15 @@ services:
       EUREKA_URL: http://discovery-server:8761/eureka/
       KAFKA_BOOTSTRAP_SERVERS: kafka:29092
       PAYMENT_SIMULATION_ENABLED: ${PAYMENT_SIMULATION_ENABLED:-true}
+      KEYCLOAK_ISSUER_URI: ${KEYCLOAK_ISSUER_URI:-http://keycloak:8080/realms/ticketflow}
     depends_on:
       postgres:
         condition: service_healthy
       kafka:
         condition: service_healthy
       discovery-server:
+        condition: service_healthy
+      keycloak:
         condition: service_healthy
     networks:
       - ticketflow-net
@@ -214,12 +247,15 @@ services:
       CONFIG_SERVER_URL: http://config-server:8888
       EUREKA_URL: http://discovery-server:8761/eureka/
       KAFKA_BOOTSTRAP_SERVERS: kafka:29092
+      KEYCLOAK_ISSUER_URI: ${KEYCLOAK_ISSUER_URI:-http://keycloak:8080/realms/ticketflow}
     depends_on:
       postgres:
         condition: service_healthy
       kafka:
         condition: service_healthy
       discovery-server:
+        condition: service_healthy
+      keycloak:
         condition: service_healthy
     networks:
       - ticketflow-net
@@ -272,8 +308,11 @@ services:
       CONFIG_SERVER_URL: http://config-server:8888
       EUREKA_URL: http://discovery-server:8761/eureka/
       ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:-http://localhost:4200}
+      KEYCLOAK_ISSUER_URI: ${KEYCLOAK_ISSUER_URI:-http://keycloak:8080/realms/ticketflow}
     depends_on:
       discovery-server:
+        condition: service_healthy
+      keycloak:
         condition: service_healthy
       customer-service:
         condition: service_healthy
