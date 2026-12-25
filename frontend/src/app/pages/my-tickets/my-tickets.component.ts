@@ -1,0 +1,111 @@
+import { CommonModule } from '@angular/common';
+import { Component, OnInit, inject, signal } from '@angular/core';
+import { FormsModule } from '@angular/forms';
+import { RouterLink } from '@angular/router';
+import { TicketItem } from '../../models/ticketflow.models';
+import { TicketFlowApiService } from '../../services/api.service';
+import { AuthService } from '../../services/auth.service';
+
+@Component({
+  selector: 'tf-my-tickets',
+  standalone: true,
+  imports: [CommonModule, FormsModule, RouterLink],
+  template: `
+    <section aria-labelledby="tickets-title">
+      <h1 id="tickets-title">Mes billets & préférences</h1>
+
+      @if (!auth.isAuthenticated()) {
+        <div class="card">
+          <p>Veuillez vous <a routerLink="/login">connecter</a> pour consulter vos billets.</p>
+        </div>
+      } @else {
+        @if (message()) {
+          <div class="alert-success" role="status">{{ message() }}</div>
+        }
+        @if (error()) {
+          <div class="alert-error" role="alert">{{ error() }}</div>
+        }
+
+        <div class="card prefs-box">
+          <h2>Préférences de notification</h2>
+          <form (ngSubmit)="savePrefs()" class="prefs-row">
+            <label><input type="checkbox" [(ngModel)]="emailNotif" name="emailNotif" /> Notifications par e-mail</label>
+            <label><input type="checkbox" [(ngModel)]="telegramNotif" name="telegramNotif" /> Notifications Telegram</label>
+            <button type="submit" class="btn btn-secondary">Enregistrer</button>
+          </form>
+        </div>
+
+        @if (loading()) {
+          <p class="muted" role="status">Chargement de vos billets...</p>
+        } @else if (tickets().length === 0) {
+          <div class="card"><p class="muted">Aucun billet émis pour le moment.</p></div>
+        } @else {
+          <div class="grid">
+            @for (t of tickets(); track t.id) {
+              <article class="card">
+                <div class="row">
+                  <strong>Billet #{{ t.id }}</strong>
+                  <span class="badge" [class.badge-success]="t.status === 'VALID'"
+                        [class.badge-warn]="t.status === 'USED'"
+                        [class.badge-danger]="t.status === 'VOID'">
+                    {{ t.status }}
+                  </span>
+                </div>
+                <p>Code de contrôle : <code>{{ t.controlCode }}</code></p>
+                <p class="muted">Commande #{{ t.bookingId }} · Émis le {{ t.issuedAt | date:'dd/MM/yyyy HH:mm' }}</p>
+              </article>
+            }
+          </div>
+        }
+      }
+    </section>
+  `,
+  styles: [`
+    .prefs-box { margin-bottom: 1.25rem; }
+    .prefs-row { display: flex; gap: 1.25rem; align-items: center; flex-wrap: wrap; }
+    .row { display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.5rem; }
+  `],
+})
+export class MyTicketsComponent implements OnInit {
+  readonly auth = inject(AuthService);
+  private readonly api = inject(TicketFlowApiService);
+
+  readonly tickets = signal<TicketItem[]>([]);
+  readonly loading = signal(false);
+  readonly error = signal<string | null>(null);
+  readonly message = signal<string | null>(null);
+
+  emailNotif = true;
+  telegramNotif = false;
+
+  ngOnInit(): void {
+    if (!this.auth.isAuthenticated()) return;
+    this.loading.set(true);
+    this.api.getMyTickets().subscribe({
+      next: (res) => {
+        this.tickets.set(res.content);
+        this.loading.set(false);
+      },
+      error: () => {
+        this.error.set('Impossible de charger vos billets.');
+        this.loading.set(false);
+      },
+    });
+    this.api.getMyProfile().subscribe({
+      next: (p) => {
+        this.emailNotif = p.emailNotificationsEnabled;
+        this.telegramNotif = p.telegramNotificationsEnabled;
+      },
+      error: () => {},
+    });
+  }
+
+  savePrefs(): void {
+    this.message.set(null);
+    this.error.set(null);
+    this.api.updateMyPreferences(this.emailNotif, this.telegramNotif).subscribe({
+      next: () => this.message.set('Préférences enregistrées.'),
+      error: () => this.error.set('Impossible de mettre à jour les préférences.'),
+    });
+  }
+}
