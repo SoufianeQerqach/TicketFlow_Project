@@ -332,6 +332,41 @@ services:
       timeout: 5s
       retries: 5
 
+  mcp-tool-server:
+    build:
+      context: ..
+      dockerfile: services/mcp-tool-server/Dockerfile
+    container_name: mcp-tool-server
+    environment:
+      MCP_SERVICE_TOKEN: ${MCP_SERVICE_TOKEN:-dev-mcp-secret}
+      EVENT_SERVICE_URL: http://event-service:8082
+      BOOKING_SERVICE_URL: http://booking-service:8083
+    depends_on:
+      event-service:
+        condition: service_healthy
+      booking-service:
+        condition: service_healthy
+    networks:
+      - ticketflow-net
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://localhost:8087/actuator/health || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+
+  frontend:
+    build:
+      context: ../frontend
+      dockerfile: Dockerfile
+    container_name: ticketflow-frontend
+    ports:
+      - "4200:80"
+    depends_on:
+      api-gateway:
+        condition: service_healthy
+    networks:
+      - ticketflow-net
+
 networks:
   ticketflow-net:
     driver: bridge

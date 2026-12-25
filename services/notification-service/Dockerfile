@@ -10,6 +10,7 @@ COPY services/event-service/pom.xml services/event-service/pom.xml
 COPY services/payment-service/pom.xml services/payment-service/pom.xml
 COPY services/ticket-service/pom.xml services/ticket-service/pom.xml
 COPY services/notification-service/pom.xml services/notification-service/pom.xml
+COPY services/mcp-tool-server/pom.xml services/mcp-tool-server/pom.xml
 RUN mvn -B -ntp -pl services/notification-service -am dependency:go-offline
 
 COPY services/notification-service/src services/notification-service/src
