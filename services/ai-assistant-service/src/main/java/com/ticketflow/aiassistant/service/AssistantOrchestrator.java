@@ -17,17 +17,19 @@ import org.springframework.web.client.RestClientException;
 @Service
 public class AssistantOrchestrator {
 
+    private static final int REGEX_FLAGS = Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE | Pattern.UNICODE_CHARACTER_CLASS;
+
     private static final Pattern MUTATION_INTENT = Pattern.compile(
             "\\b(réserver|reserver|acheter|payer|annuler|rembourser|book|buy|pay|cancel|refund)\\b",
-            Pattern.CASE_INSENSITIVE);
+            REGEX_FLAGS);
     private static final Pattern PERSONAL_BOOKINGS_INTENT = Pattern.compile(
             "\\b(mes réservations|mes reservations|my bookings|ma commande|mes commandes)\\b",
-            Pattern.CASE_INSENSITIVE);
+            REGEX_FLAGS);
     private static final Pattern EVENT_ID_PATTERN = Pattern.compile(
-            "(?:événement|evenement|event)\\s*#?(\\d+)", Pattern.CASE_INSENSITIVE);
+            "(?:événement|evenement|event)\\s*#?(\\d+)", REGEX_FLAGS);
     private static final Pattern DISCOVERY_INTENT = Pattern.compile(
             "\\b(événements|evenements|events|concert|concerts|catalogue|spectacle|match|chercher|search)\\b",
-            Pattern.CASE_INSENSITIVE);
+            REGEX_FLAGS);
 
     private final McpClient mcpClient;
     private final LlmProvider llmProvider;

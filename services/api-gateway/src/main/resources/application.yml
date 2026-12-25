@@ -59,6 +59,10 @@ spring:
               uri: lb://ticket-service
               predicates:
                 - Path=/api/v1/tickets/**, /api/v1/me/tickets/**
+            - id: telegram-webhook
+              uri: ${AI_ASSISTANT_URL:http://ai-assistant-service:8088}
+              predicates:
+                - Path=/webhooks/telegram
             # notification-service is intentionally NOT routed: internal observability only (§6.1)
 
 eureka:
