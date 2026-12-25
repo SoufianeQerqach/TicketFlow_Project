@@ -22,6 +22,7 @@ public class SecurityConfig {
                         .requestMatchers("/actuator/health", "/actuator/info").permitAll()
                         .requestMatchers("/api/v1/me/**").hasAnyRole("CLIENT", "ORGANIZER", "ADMIN")
                         .requestMatchers(HttpMethod.GET, "/api/v1/customers").hasRole("ADMIN")
+                        .requestMatchers(HttpMethod.POST, "/api/v1/customers/telegram/verify").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.DELETE, "/api/v1/customers/**").hasRole("ADMIN")
                         .requestMatchers("/api/v1/customers/**").hasAnyRole("CLIENT", "ORGANIZER", "ADMIN")
                         .anyRequest().authenticated()
