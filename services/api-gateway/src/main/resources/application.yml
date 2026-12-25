@@ -44,7 +44,7 @@ spring:
             - id: customer-service
               uri: lb://customer-service
               predicates:
-                - Path=/api/v1/customers/**, /api/v1/config/**
+                - Path=/api/v1/customers/**, /api/v1/config/**, /api/v1/me/profile, /api/v1/me/preferences, /api/v1/me/close, /api/v1/me/telegram/**
             - id: event-service-public
               uri: lb://event-service
               predicates:
