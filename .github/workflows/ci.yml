@@ -61,6 +61,8 @@ jobs:
           - notification-service
           - payment-service
           - ticket-service
+          - mcp-tool-server
+          - ai-assistant-service
     steps:
       - name: Récupérer le code
         uses: actions/checkout@v4

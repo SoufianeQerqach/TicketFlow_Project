@@ -20,13 +20,18 @@ notifications et communication événementielle avec Kafka.
 | `payment-service` | 8084 | Paiement simulé et événements de paiement | Implémenté |
 | `ticket-service` | 8085 | Émission et consultation des billets | Implémenté |
 | `notification-service` | 8086 | Notifications idempotentes avec reprises | Implémenté, non exposé par le gateway |
+| `mcp-tool-server` | 8087 | Serveur d'outils MCP (4 outils lecture seule allowlistés) | Implémenté, réseau privé |
+| `ai-assistant-service` | 8088 | Assistant IA (LLM interchangeable, client MCP, webhook Telegram) | Implémenté |
+| `frontend` (Angular 19) | 4200 | Catalogue public, espace client, console organisateur/admin | Implémenté |
 
 Les services utilisent H2 en mémoire par défaut. Le profil `postgres`, activé par Docker Compose,
 utilise PostgreSQL et des migrations Flyway. Kafka assure la communication asynchrone,
-OpenFeign et Resilience4j les appels synchrones protégés, et Eureka la découverte de services.
+OpenFeign et Resilience4j les appels synchrones protégés, Keycloak/OIDC l'authentification JWT
+et les rôles (`CLIENT`, `ORGANIZER`, `ADMIN`), `springdoc-openapi` la documentation OpenAPI v3
+(`/v3/api-docs`, `/swagger-ui.html`), et Eureka la découverte de services.
 
-La cible complète du cahier des charges inclut aussi le frontend Angular, l'assistant IA/Telegram/MCP,
-Keycloak/OIDC et une observabilité avancée : **ces éléments ne sont pas encore implémentés dans ce dépôt**.
+Des scripts de démonstration bout-en-bout reproductibles sont disponibles dans `scripts/demo-e2e.sh`
+et `scripts/demo-e2e.ps1`.
 
 ## Démarrage rapide avec Docker Compose
 
