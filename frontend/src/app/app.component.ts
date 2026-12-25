@@ -15,8 +15,12 @@ import { AuthService } from './services/auth.service';
         <nav aria-label="Navigation principale" class="nav-links">
           <a routerLink="/" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }">Catalogue</a>
           @if (auth.isAuthenticated()) {
+            <a routerLink="/me/bookings" routerLinkActive="active">Mes réservations</a>
+            <a routerLink="/me/tickets" routerLinkActive="active">Mes billets</a>
             <span class="muted user-pill">{{ auth.username() }}</span>
             <button type="button" class="btn btn-secondary" (click)="auth.logout()">Déconnexion</button>
+          } @else {
+            <a routerLink="/login" routerLinkActive="active" class="btn">Connexion</a>
           }
         </nav>
       </div>

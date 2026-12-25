@@ -1,10 +1,14 @@
-import { HttpClient, HttpParams } from '@angular/common/http';
+import { HttpClient, HttpHeaders, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 import { environment } from '../../environments/environment';
 import {
+  Booking,
+  CustomerProfile,
   EventSummary,
   PageResponse,
+  PaymentAttempt,
+  TicketItem,
   TicketTier,
 } from '../models/ticketflow.models';
 
@@ -42,5 +46,42 @@ export class TicketFlowApiService {
 
   getPublicEventTiers(id: number): Observable<TicketTier[]> {
     return this.http.get<TicketTier[]>(`${this.base}/events/${id}/tiers`);
+  }
+
+  createBooking(
+    payload: { eventId: number; customerId: number; ticketCategory: string; quantity: number },
+    idempotencyKey: string
+  ): Observable<Booking> {
+    const headers = new HttpHeaders({ 'Idempotency-Key': idempotencyKey });
+    return this.http.post<Booking>(`${this.base}/bookings`, payload, { headers });
+  }
+
+  getMyBookings(page = 0, size = 20): Observable<PageResponse<Booking>> {
+    const params = new HttpParams().set('page', String(page)).set('size', String(size));
+    return this.http.get<PageResponse<Booking>>(`${this.base}/me/bookings`, { params });
+  }
+
+  cancelBooking(id: number): Observable<Booking> {
+    return this.http.post<Booking>(`${this.base}/bookings/${id}/cancel`, {});
+  }
+
+  simulatePayment(paymentId: number, scenario: 'SUCCESS' | 'FAILURE' | 'CANCEL'): Observable<PaymentAttempt> {
+    return this.http.post<PaymentAttempt>(`${this.base}/payments/${paymentId}/simulate`, { scenario });
+  }
+
+  getMyTickets(page = 0, size = 20): Observable<PageResponse<TicketItem>> {
+    const params = new HttpParams().set('page', String(page)).set('size', String(size));
+    return this.http.get<PageResponse<TicketItem>>(`${this.base}/me/tickets`, { params });
+  }
+
+  getMyProfile(): Observable<CustomerProfile> {
+    return this.http.get<CustomerProfile>(`${this.base}/me/profile`);
+  }
+
+  updateMyPreferences(emailNotificationsEnabled: boolean, telegramNotificationsEnabled: boolean): Observable<CustomerProfile> {
+    return this.http.put<CustomerProfile>(`${this.base}/me/preferences`, {
+      emailNotificationsEnabled,
+      telegramNotificationsEnabled,
+    });
   }
 }

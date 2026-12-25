@@ -1,13 +1,15 @@
 import { CommonModule } from '@angular/common';
 import { Component, OnInit, inject, signal } from '@angular/core';
-import { ActivatedRoute, RouterLink } from '@angular/router';
+import { FormsModule } from '@angular/forms';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { EventSummary, TicketTier } from '../../models/ticketflow.models';
 import { TicketFlowApiService } from '../../services/api.service';
+import { AuthService } from '../../services/auth.service';
 
 @Component({
   selector: 'tf-event-detail',
   standalone: true,
-  imports: [CommonModule, RouterLink],
+  imports: [CommonModule, FormsModule, RouterLink],
   template: `
     <p><a routerLink="/">← Retour au catalogue</a></p>
 
@@ -47,6 +49,30 @@ import { TicketFlowApiService } from '../../services/api.service';
             </div>
           </section>
         }
+
+        <section class="card booking-box" aria-labelledby="book-heading">
+          <h2 id="book-heading">Réserver des places</h2>
+          @if (!auth.isAuthenticated()) {
+            <p><a routerLink="/login">Connectez-vous</a> pour réserver cet événement.</p>
+          } @else {
+            @if (bookingError()) {
+              <div class="alert-error" role="alert">{{ bookingError() }}</div>
+            }
+            <form (ngSubmit)="book(ev.id)" class="booking-row">
+              <label class="field">
+                <span>Catégorie</span>
+                <input type="text" [(ngModel)]="ticketCategory" name="ticketCategory" required />
+              </label>
+              <label class="field">
+                <span>Quantité</span>
+                <input type="number" [(ngModel)]="quantity" name="quantity" min="1" max="10" required />
+              </label>
+              <button type="submit" class="btn" [disabled]="submitting()">
+                {{ submitting() ? 'Réservation...' : 'Réserver maintenant' }}
+              </button>
+            </form>
+          }
+        </section>
       </article>
       }
     }
@@ -58,16 +84,25 @@ import { TicketFlowApiService } from '../../services/api.service';
     .info-grid { display: grid; gap: 0.75rem; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); background: var(--bg); padding: 1rem; border-radius: 8px; }
     .info-grid dt { font-size: 0.85rem; color: var(--muted); }
     .info-grid dd { margin: 0; font-weight: 600; }
+    .booking-box { background: var(--bg); }
+    .booking-row { display: flex; gap: 0.75rem; flex-wrap: wrap; align-items: end; }
   `],
 })
 export class EventDetailComponent implements OnInit {
   private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
   private readonly api = inject(TicketFlowApiService);
+  readonly auth = inject(AuthService);
 
   readonly event = signal<EventSummary | null>(null);
   readonly tiers = signal<TicketTier[]>([]);
   readonly loading = signal(true);
   readonly error = signal<string | null>(null);
+  readonly bookingError = signal<string | null>(null);
+  readonly submitting = signal(false);
+
+  ticketCategory = 'STANDARD';
+  quantity = 1;
 
   ngOnInit(): void {
     const id = Number(this.route.snapshot.paramMap.get('id'));
@@ -90,5 +125,26 @@ export class EventDetailComponent implements OnInit {
         this.loading.set(false);
       },
     });
+  }
+
+  book(eventId: number): void {
+    this.submitting.set(true);
+    this.bookingError.set(null);
+    const idempotencyKey = `web-${eventId}-${Date.now()}`;
+    this.api
+      .createBooking(
+        { eventId, customerId: 1, ticketCategory: this.ticketCategory, quantity: this.quantity },
+        idempotencyKey
+      )
+      .subscribe({
+        next: () => {
+          this.submitting.set(false);
+          this.router.navigateByUrl('/me/bookings');
+        },
+        error: () => {
+          this.bookingError.set('Réservation impossible (capacité insuffisante ou session expirée).');
+          this.submitting.set(false);
+        },
+      });
   }
 }
