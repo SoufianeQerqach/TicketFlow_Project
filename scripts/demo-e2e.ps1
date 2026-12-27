@@ -72,7 +72,7 @@ Write-Host "7) Waiting for booking confirmation and ticket issuance..."
 Start-Sleep -Seconds 2
 $Tickets = Invoke-RestMethod -Uri "$GatewayUrl/api/v1/me/tickets" `
     -Headers @{ Authorization = "Bearer $ClientToken" }
-$TicketCode = $Tickets.content[0].controlCode
+$TicketCode = $Tickets.content[0].code
 Write-Host "   Issued ticket control code: $TicketCode"
 
 Write-Host "8) Public ticket verification and organizer gate scan..."

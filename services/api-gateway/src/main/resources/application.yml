@@ -11,6 +11,7 @@ spring:
       resourceserver:
         jwt:
           issuer-uri: ${KEYCLOAK_ISSUER_URI:http://localhost:8180/realms/ticketflow}
+          jwk-set-uri: ${KEYCLOAK_JWK_SET_URI:http://localhost:8180/realms/ticketflow/protocol/openid-connect/certs}
   cloud:
     config:
       label: main
@@ -65,7 +66,7 @@ spring:
             - id: telegram-webhook
               uri: ${AI_ASSISTANT_URL:http://ai-assistant-service:8088}
               predicates:
-                - Path=/webhooks/telegram
+                - Path=/webhooks/telegram, /api/v1/assistant/**
             # notification-service is intentionally NOT routed: internal observability only (§6.1)
 
 eureka:

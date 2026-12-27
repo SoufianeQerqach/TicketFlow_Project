@@ -160,6 +160,19 @@ class PaymentFlowTest {
                 .andExpect(status().isForbidden());
     }
 
+    @Test
+    void clientCanFetchPaymentByBookingId() throws Exception {
+        long bookingId = BOOKING_IDS.incrementAndGet();
+        Long paymentId = paymentFor(bookingId);
+
+        mockMvc.perform(get("/api/v1/payments/booking/{bookingId}", bookingId)
+                        .with(jwt().authorities(new SimpleGrantedAuthority("ROLE_CLIENT"))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(paymentId))
+                .andExpect(jsonPath("$.bookingId").value(bookingId))
+                .andExpect(jsonPath("$.status").value("PENDING"));
+    }
+
     private void mockSucceeded(Long id) {
         try {
             simulate(id, "SUCCESS", 200);

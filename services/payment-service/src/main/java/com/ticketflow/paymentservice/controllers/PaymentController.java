@@ -37,6 +37,11 @@ public class PaymentController {
         return PaymentResponse.from(service.get(id));
     }
 
+    @GetMapping("/booking/{bookingId}")
+    public PaymentResponse getByBooking(@PathVariable Long bookingId) {
+        return PaymentResponse.from(service.getByBookingId(bookingId));
+    }
+
     /** Demo environments only: 403 when ticketflow.payment.simulation-enabled=false. */
     @PostMapping("/{id}/simulate")
     public PaymentResponse simulate(

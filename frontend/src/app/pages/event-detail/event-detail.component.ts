@@ -61,7 +61,15 @@ import { AuthService } from '../../services/auth.service';
             <form (ngSubmit)="book(ev.id)" class="booking-row">
               <label class="field">
                 <span>Catégorie</span>
-                <input type="text" [(ngModel)]="ticketCategory" name="ticketCategory" required />
+                @if (tiers().length > 0) {
+                  <select [(ngModel)]="ticketCategory" name="ticketCategory" required>
+                    @for (t of tiers(); track t.id) {
+                      <option [value]="t.name">{{ t.name }} ({{ t.price | number:'1.2-2' }} MAD)</option>
+                    }
+                  </select>
+                } @else {
+                  <input type="text" [(ngModel)]="ticketCategory" name="ticketCategory" required />
+                }
               </label>
               <label class="field">
                 <span>Quantité</span>
@@ -103,6 +111,7 @@ export class EventDetailComponent implements OnInit {
 
   ticketCategory = 'STANDARD';
   quantity = 1;
+  private customerId = 1;
 
   ngOnInit(): void {
     const id = Number(this.route.snapshot.paramMap.get('id'));
@@ -111,12 +120,23 @@ export class EventDetailComponent implements OnInit {
       this.loading.set(false);
       return;
     }
+    if (this.auth.isAuthenticated()) {
+      this.api.getMyProfile().subscribe({
+        next: (p) => { this.customerId = p.id; },
+        error: () => {},
+      });
+    }
     this.api.getPublicEvent(id).subscribe({
       next: (ev) => {
         this.event.set(ev);
         this.loading.set(false);
         this.api.getPublicEventTiers(id).subscribe({
-          next: (list) => this.tiers.set(list),
+          next: (list) => {
+            this.tiers.set(list);
+            if (list.length > 0) {
+              this.ticketCategory = list[0].name;
+            }
+          },
           error: () => this.tiers.set([]),
         });
       },
@@ -133,7 +153,7 @@ export class EventDetailComponent implements OnInit {
     const idempotencyKey = `web-${eventId}-${Date.now()}`;
     this.api
       .createBooking(
-        { eventId, customerId: 1, ticketCategory: this.ticketCategory, quantity: this.quantity },
+        { eventId, customerId: this.customerId, ticketCategory: this.ticketCategory, quantity: this.quantity },
         idempotencyKey
       )
       .subscribe({

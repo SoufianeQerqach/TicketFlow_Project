@@ -51,6 +51,9 @@
       "publicClient": true,
       "standardFlowEnabled": false,
       "directAccessGrantsEnabled": true,
+      "webOrigins": [
+        "http://localhost:4200"
+      ],
       "protocol": "openid-connect"
     }
   ],

@@ -2,7 +2,7 @@ import { CommonModule } from '@angular/common';
 import { Component, OnInit, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
-import { TicketItem } from '../../models/ticketflow.models';
+import { TelegramLinkCode, TelegramLinkStatus, TicketItem } from '../../models/ticketflow.models';
 import { TicketFlowApiService } from '../../services/api.service';
 import { AuthService } from '../../services/auth.service';
 
@@ -12,7 +12,7 @@ import { AuthService } from '../../services/auth.service';
   imports: [CommonModule, FormsModule, RouterLink],
   template: `
     <section aria-labelledby="tickets-title">
-      <h1 id="tickets-title">Mes billets & préférences</h1>
+      <h1 id="tickets-title">Mes billets, préférences & Telegram</h1>
 
       @if (!auth.isAuthenticated()) {
         <div class="card">
@@ -35,6 +35,22 @@ import { AuthService } from '../../services/auth.service';
           </form>
         </div>
 
+        <div class="card prefs-box">
+          <h2>Liaison compte Telegram (FR-017)</h2>
+          @if (telegramStatus()?.linked) {
+            <p class="muted">Compte lié au chat Telegram <code>{{ telegramStatus()?.telegramChatId }}</code>.</p>
+            <button type="button" class="btn btn-danger" (click)="revokeTelegram()">Révoquer la liaison</button>
+          } @else {
+            <p class="muted">Générez un code à usage unique valable 10 minutes, puis envoyez <code>/link &lt;CODE&gt;</code> au bot Telegram.</p>
+            <button type="button" class="btn" (click)="generateTelegramCode()">Générer un code de liaison</button>
+            @if (generatedCode(); as gc) {
+              <div class="alert-success">
+                Code unique : <strong><code>{{ gc.code }}</code></strong> (expire le {{ gc.expiresAt | date:'dd/MM/yyyy HH:mm' }})
+              </div>
+            }
+          }
+        </div>
+
         @if (loading()) {
           <p class="muted" role="status">Chargement de vos billets...</p>
         } @else if (tickets().length === 0) {
@@ -45,13 +61,14 @@ import { AuthService } from '../../services/auth.service';
               <article class="card">
                 <div class="row">
                   <strong>Billet #{{ t.id }}</strong>
-                  <span class="badge" [class.badge-success]="t.status === 'VALID'"
+                  <span class="badge" [class.badge-success]="t.status === 'ISSUED'"
                         [class.badge-warn]="t.status === 'USED'"
                         [class.badge-danger]="t.status === 'VOID'">
                     {{ t.status }}
                   </span>
                 </div>
-                <p>Code de contrôle : <code>{{ t.controlCode }}</code></p>
+                <p><strong>{{ t.eventTitle }}</strong> ({{ t.ticketCategory }})</p>
+                <p>Code de contrôle : <code>{{ t.code }}</code></p>
                 <p class="muted">Commande #{{ t.bookingId }} · Émis le {{ t.issuedAt | date:'dd/MM/yyyy HH:mm' }}</p>
               </article>
             }
@@ -71,6 +88,8 @@ export class MyTicketsComponent implements OnInit {
   private readonly api = inject(TicketFlowApiService);
 
   readonly tickets = signal<TicketItem[]>([]);
+  readonly telegramStatus = signal<TelegramLinkStatus | null>(null);
+  readonly generatedCode = signal<TelegramLinkCode | null>(null);
   readonly loading = signal(false);
   readonly error = signal<string | null>(null);
   readonly message = signal<string | null>(null);
@@ -97,6 +116,33 @@ export class MyTicketsComponent implements OnInit {
         this.telegramNotif = p.telegramNotificationsEnabled;
       },
       error: () => {},
+    });
+    this.loadTelegramStatus();
+  }
+
+  loadTelegramStatus(): void {
+    this.api.getTelegramLinkStatus().subscribe({
+      next: (s) => this.telegramStatus.set(s),
+      error: () => {},
+    });
+  }
+
+  generateTelegramCode(): void {
+    this.error.set(null);
+    this.api.generateTelegramLinkCode().subscribe({
+      next: (code) => this.generatedCode.set(code),
+      error: () => this.error.set('Impossible de générer le code Telegram.'),
+    });
+  }
+
+  revokeTelegram(): void {
+    this.api.revokeTelegramLink().subscribe({
+      next: () => {
+        this.generatedCode.set(null);
+        this.message.set('Liaison Telegram révoquée.');
+        this.loadTelegramStatus();
+      },
+      error: () => this.error.set('Impossible de révoquer la liaison Telegram.'),
     });
   }
 

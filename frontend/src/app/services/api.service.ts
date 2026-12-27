@@ -3,6 +3,7 @@ import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 import { environment } from '../../environments/environment';
 import {
+  AssistantReply,
   Booking,
   CustomerProfile,
   EventCreatePayload,
@@ -10,6 +11,8 @@ import {
   PageResponse,
   PaymentAttempt,
   SalesSummaryReport,
+  TelegramLinkCode,
+  TelegramLinkStatus,
   TicketItem,
   TicketTier,
 } from '../models/ticketflow.models';
@@ -67,6 +70,10 @@ export class TicketFlowApiService {
     return this.http.post<Booking>(`${this.base}/bookings/${id}/cancel`, {});
   }
 
+  getPaymentByBooking(bookingId: number): Observable<PaymentAttempt> {
+    return this.http.get<PaymentAttempt>(`${this.base}/payments/booking/${bookingId}`);
+  }
+
   simulatePayment(paymentId: number, scenario: 'SUCCESS' | 'FAILURE' | 'CANCEL'): Observable<PaymentAttempt> {
     return this.http.post<PaymentAttempt>(`${this.base}/payments/${paymentId}/simulate`, { scenario });
   }
@@ -110,5 +117,25 @@ export class TicketFlowApiService {
 
   getSalesSummary(): Observable<SalesSummaryReport> {
     return this.http.get<SalesSummaryReport>(`${this.base}/admin/reports/summary`);
+  }
+
+  generateTelegramLinkCode(): Observable<TelegramLinkCode> {
+    return this.http.post<TelegramLinkCode>(`${this.base}/me/telegram/link-code`, {});
+  }
+
+  getTelegramLinkStatus(): Observable<TelegramLinkStatus> {
+    return this.http.get<TelegramLinkStatus>(`${this.base}/me/telegram`);
+  }
+
+  revokeTelegramLink(): Observable<void> {
+    return this.http.delete<void>(`${this.base}/me/telegram`);
+  }
+
+  chatAssistant(sessionId: string, message: string): Observable<AssistantReply> {
+    return this.http.post<AssistantReply>(`${this.base}/assistant/chat`, { sessionId, message });
+  }
+
+  resetAssistantContext(sessionId: string): Observable<void> {
+    return this.http.delete<void>(`${this.base}/assistant/context/${encodeURIComponent(sessionId)}`);
   }
 }

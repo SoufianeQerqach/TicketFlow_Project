@@ -68,11 +68,35 @@ export interface PaymentAttempt {
 
 export interface TicketItem {
   id: number;
+  code: string;
   bookingId: number;
+  sequenceNumber: number;
+  customerId: number;
   eventId: number;
-  controlCode: string;
-  status: 'VALID' | 'USED' | 'VOID';
+  eventTitle: string;
+  ticketCategory: string;
+  status: 'ISSUED' | 'USED' | 'VOID';
   issuedAt: string;
+  usedAt?: string;
+}
+
+export interface TelegramLinkCode {
+  code: string;
+  expiresAt: string;
+  status: string;
+}
+
+export interface TelegramLinkStatus {
+  linked: boolean;
+  telegramChatId?: string;
+  linkedAt?: string;
+}
+
+export interface AssistantReply {
+  sessionId: string;
+  reply: string;
+  toolUsed?: string | null;
+  blockedAction: boolean;
 }
 
 export interface CustomerProfile {

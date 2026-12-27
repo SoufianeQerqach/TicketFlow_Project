@@ -1,18 +1,22 @@
 import { CommonModule } from '@angular/common';
 import { Component, OnInit, inject, signal } from '@angular/core';
-import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
-import { Booking } from '../../models/ticketflow.models';
+import { Booking, PaymentAttempt } from '../../models/ticketflow.models';
 import { TicketFlowApiService } from '../../services/api.service';
 import { AuthService } from '../../services/auth.service';
 
 @Component({
   selector: 'tf-my-bookings',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterLink],
+  imports: [CommonModule, RouterLink],
   template: `
     <section aria-labelledby="bookings-title">
-      <h1 id="bookings-title">Mes réservations</h1>
+      <div class="head-row">
+        <h1 id="bookings-title">Mes réservations</h1>
+        @if (auth.isAuthenticated()) {
+          <button type="button" class="btn btn-secondary" (click)="load()">Actualiser</button>
+        }
+      </div>
 
       @if (!auth.isAuthenticated()) {
         <div class="card">
@@ -26,33 +30,14 @@ import { AuthService } from '../../services/auth.service';
           <div class="alert-error" role="alert">{{ error() }}</div>
         }
 
-        <div class="card sim-box">
-          <h2>Simulation de paiement (mode démo)</h2>
-          <form class="sim-row" (ngSubmit)="simulate()">
-            <label class="field">
-              <span>ID Paiement</span>
-              <input type="number" [(ngModel)]="paymentId" name="paymentId" min="1" required />
-            </label>
-            <label class="field">
-              <span>Scénario</span>
-              <select [(ngModel)]="scenario" name="scenario">
-                <option value="SUCCESS">SUCCESS (Validé)</option>
-                <option value="FAILURE">FAILURE (Refusé)</option>
-                <option value="CANCEL">CANCEL (Annulé)</option>
-              </select>
-            </label>
-            <button type="submit" class="btn">Simuler le paiement</button>
-          </form>
-        </div>
-
         @if (loading()) {
           <p class="muted" role="status">Chargement de vos réservations...</p>
         } @else if (bookings().length === 0) {
-          <div class="card"><p class="muted">Aucune réservation pour le moment.</p></div>
+          <div class="card"><p class="muted">Aucune réservation pour le moment. <a routerLink="/">Parcourir le catalogue</a>.</p></div>
         } @else {
           <div class="grid">
             @for (b of bookings(); track b.id) {
-              <article class="card">
+              <article class="card booking-card">
                 <div class="row">
                   <strong>Réservation #{{ b.id }}</strong>
                   <span class="badge" [class.badge-success]="b.status === 'CONFIRMED'"
@@ -63,9 +48,20 @@ import { AuthService } from '../../services/auth.service';
                 </div>
                 <p><strong>{{ b.eventTitle }}</strong></p>
                 <p class="muted">{{ b.quantity }} × {{ b.ticketCategory }} — Total : {{ b.totalPrice | number:'1.2-2' }} MAD</p>
-                @if (b.status === 'PENDING' || b.status === 'CONFIRMED') {
-                  <button type="button" class="btn btn-danger" (click)="cancel(b.id)">Annuler</button>
-                }
+
+                <div class="actions">
+                  @if (b.status === 'PENDING') {
+                    @if (paymentsByBooking()[b.id]; as pay) {
+                      <button type="button" class="btn" (click)="simulate(pay.id, 'SUCCESS')">Payer (Démo SUCCESS)</button>
+                      <button type="button" class="btn btn-secondary" (click)="simulate(pay.id, 'FAILURE')">Simuler Échec</button>
+                    } @else {
+                      <span class="muted">Initialisation du paiement...</span>
+                    }
+                  }
+                  @if (b.status === 'PENDING' || b.status === 'CONFIRMED') {
+                    <button type="button" class="btn btn-danger" (click)="cancel(b.id)">Annuler</button>
+                  }
+                </div>
               </article>
             }
           </div>
@@ -74,9 +70,10 @@ import { AuthService } from '../../services/auth.service';
     </section>
   `,
   styles: [`
-    .sim-box { margin-bottom: 1.25rem; }
-    .sim-row { display: flex; gap: 0.75rem; flex-wrap: wrap; align-items: end; }
-    .row { display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.5rem; }
+    .head-row { display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem; }
+    .booking-card { display: flex; flex-direction: column; gap: 0.45rem; }
+    .row { display: flex; justify-content: space-between; align-items: center; }
+    .actions { display: flex; gap: 0.5rem; flex-wrap: wrap; margin-top: 0.4rem; align-items: center; }
   `],
 })
 export class MyBookingsComponent implements OnInit {
@@ -84,12 +81,10 @@ export class MyBookingsComponent implements OnInit {
   private readonly api = inject(TicketFlowApiService);
 
   readonly bookings = signal<Booking[]>([]);
+  readonly paymentsByBooking = signal<Record<number, PaymentAttempt>>({});
   readonly loading = signal(false);
   readonly error = signal<string | null>(null);
   readonly message = signal<string | null>(null);
-
-  paymentId: number | null = null;
-  scenario: 'SUCCESS' | 'FAILURE' | 'CANCEL' = 'SUCCESS';
 
   ngOnInit(): void {
     if (this.auth.isAuthenticated()) {
@@ -104,6 +99,14 @@ export class MyBookingsComponent implements OnInit {
       next: (res) => {
         this.bookings.set(res.content);
         this.loading.set(false);
+        for (const b of res.content) {
+          if (b.status === 'PENDING') {
+            this.api.getPaymentByBooking(b.id).subscribe({
+              next: (pay) => this.paymentsByBooking.update((map) => ({ ...map, [b.id]: pay })),
+              error: () => {},
+            });
+          }
+        }
       },
       error: () => {
         this.error.set('Impossible de charger vos réservations.');
@@ -112,14 +115,13 @@ export class MyBookingsComponent implements OnInit {
     });
   }
 
-  simulate(): void {
-    if (!this.paymentId) return;
+  simulate(paymentId: number, scenario: 'SUCCESS' | 'FAILURE' | 'CANCEL'): void {
     this.message.set(null);
     this.error.set(null);
-    this.api.simulatePayment(this.paymentId, this.scenario).subscribe({
+    this.api.simulatePayment(paymentId, scenario).subscribe({
       next: (res) => {
-        this.message.set(`Paiement #${res.id} passé au statut ${res.status}.`);
-        setTimeout(() => this.load(), 1000);
+        this.message.set(`Paiement #${res.id} passé au statut ${res.status}. Actualisation en cours...`);
+        setTimeout(() => this.load(), 1200);
       },
       error: () => this.error.set('Échec de la simulation de paiement.'),
     });

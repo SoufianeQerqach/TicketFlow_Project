@@ -14,6 +14,7 @@ import { AuthService } from './services/auth.service';
         <a class="brand" routerLink="/">TicketFlow</a>
         <nav aria-label="Navigation principale" class="nav-links">
           <a routerLink="/" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }">Catalogue</a>
+          <a routerLink="/assistant" routerLinkActive="active">Assistant IA</a>
           @if (auth.isAuthenticated()) {
             <a routerLink="/me/bookings" routerLinkActive="active">Mes réservations</a>
             <a routerLink="/me/tickets" routerLinkActive="active">Mes billets</a>

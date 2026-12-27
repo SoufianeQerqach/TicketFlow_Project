@@ -25,6 +25,7 @@ public class SecurityConfig {
                         .pathMatchers(HttpMethod.GET, "/api/v1/events", "/api/v1/events/**").permitAll()
                         .pathMatchers(HttpMethod.GET, "/api/v1/tickets/verify/**").permitAll()
                         .pathMatchers(HttpMethod.POST, "/webhooks/telegram").permitAll()
+                        .pathMatchers("/api/v1/assistant/**").permitAll()
                         .pathMatchers("/api/v1/admin/audit/**", "/api/v1/admin/bookings/audit/**",
                                 "/api/v1/admin/payments/audit/**").hasRole("ADMIN")
                         .pathMatchers("/api/v1/admin/reports/summary").hasRole("ADMIN")

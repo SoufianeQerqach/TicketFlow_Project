@@ -136,6 +136,11 @@ public class PaymentService {
     }
 
     @Transactional(readOnly = true)
+    public PaymentAttempt getByBookingId(Long bookingId) {
+        return repo.findByBookingId(bookingId).orElseThrow(() -> new PaymentNotFoundException(bookingId));
+    }
+
+    @Transactional(readOnly = true)
     public Page<PaymentAttempt> list(Long bookingId, int page, int size) {
         if (page < 0 || size < 1 || size > MAX_PAGE_SIZE) {
             throw new IllegalArgumentException("page must be >= 0 and size between 1 and " + MAX_PAGE_SIZE);

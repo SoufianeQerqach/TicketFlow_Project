@@ -68,7 +68,7 @@ sleep 2
 curl -fsS "${GATEWAY_URL}/api/v1/me/bookings" \
   -H "Authorization: Bearer ${CLIENT_TOKEN}" | jq '.content[0] | {id, status, quantity, totalPrice}'
 TICKET_CODE="$(curl -fsS "${GATEWAY_URL}/api/v1/me/tickets" \
-  -H "Authorization: Bearer ${CLIENT_TOKEN}" | jq -r '.content[0].controlCode')"
+  -H "Authorization: Bearer ${CLIENT_TOKEN}" | jq -r '.content[0].code')"
 
 echo "8) Public ticket verification and organizer gate scan..."
 curl -fsS "${GATEWAY_URL}/api/v1/tickets/verify/${TICKET_CODE}" | jq .
