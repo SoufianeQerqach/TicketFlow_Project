@@ -52,7 +52,7 @@ BOOKING_ID="$(curl -fsS -X POST "${GATEWAY_URL}/api/v1/bookings" \
 echo "   Created booking #${BOOKING_ID}"
 
 echo "6) Waiting for async PaymentAttempt creation and simulating SUCCESS..."
-sleep 2
+sleep 6
 PAYMENT_ID="$(curl -fsS "${GATEWAY_URL}/api/v1/payments?bookingId=${BOOKING_ID}" \
   -H "Authorization: Bearer ${ORG_TOKEN}" 2>/dev/null || true)"
 ADMIN_TOKEN="$(token_for "${DEMO_ADMIN_USER:-admin}" "${DEMO_ADMIN_PASS:-admin123}")"
@@ -64,7 +64,7 @@ curl -fsS -X POST "${GATEWAY_URL}/api/v1/payments/${PAYMENT_ID}/simulate" \
   -d '{"scenario":"SUCCESS"}' | jq '{id, bookingId, status}'
 
 echo "7) Waiting for booking confirmation & ticket issuance..."
-sleep 2
+sleep 8
 curl -fsS "${GATEWAY_URL}/api/v1/me/bookings" \
   -H "Authorization: Bearer ${CLIENT_TOKEN}" | jq '.content[0] | {id, status, quantity, totalPrice}'
 TICKET_CODE="$(curl -fsS "${GATEWAY_URL}/api/v1/me/tickets" \

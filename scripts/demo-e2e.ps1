@@ -60,7 +60,7 @@ $Booking = Invoke-RestMethod -Method Post -Uri "$GatewayUrl/api/v1/bookings" `
 Write-Host "   Created booking #$($Booking.id) ($($Booking.status))"
 
 Write-Host "6) Waiting for PaymentAttempt and simulating SUCCESS..."
-Start-Sleep -Seconds 2
+Start-Sleep -Seconds 6
 $Payments = Invoke-RestMethod -Uri "$GatewayUrl/api/v1/payments?bookingId=$($Booking.id)" `
     -Headers @{ Authorization = "Bearer $AdminToken" }
 $PaymentId = $Payments.content[0].id
@@ -69,7 +69,7 @@ $Paid = Invoke-RestMethod -Method Post -Uri "$GatewayUrl/api/v1/payments/$Paymen
 Write-Host "   Payment #$($Paid.id) -> $($Paid.status)"
 
 Write-Host "7) Waiting for booking confirmation and ticket issuance..."
-Start-Sleep -Seconds 2
+Start-Sleep -Seconds 8
 $Tickets = Invoke-RestMethod -Uri "$GatewayUrl/api/v1/me/tickets" `
     -Headers @{ Authorization = "Bearer $ClientToken" }
 $TicketCode = $Tickets.content[0].code
