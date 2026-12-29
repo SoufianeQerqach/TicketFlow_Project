@@ -11,89 +11,140 @@ import { AuthService } from '../../services/auth.service';
   standalone: true,
   imports: [CommonModule, FormsModule, RouterLink],
   template: `
-    <p><a routerLink="/">← Retour au catalogue</a></p>
+    <p class="back-link"><a routerLink="/">← Retour au catalogue</a></p>
 
     @if (loading()) {
-      <p class="muted" role="status">Chargement de la fiche événement...</p>
+      <div class="card"><p class="muted" role="status">Chargement de la fiche événement...</p></div>
     } @else if (error()) {
       <div class="alert-error" role="alert">{{ error() }}</div>
     } @else {
       @if (event(); as ev) {
-      <article class="card detail">
-        <div class="header">
-          <span class="badge">{{ ev.category }}</span>
-          <span class="badge badge-success">{{ ev.status }}</span>
+        <div class="event-hero">
+          <div class="badges">
+            <span class="pill">{{ ev.category }}</span>
+            <span class="pill pill-live">● {{ ev.status }}</span>
+          </div>
+          <h1>{{ ev.title }}</h1>
+          <p class="hero-lead">{{ ev.summary }}</p>
+          <div class="hero-meta">
+            <span>📍 {{ ev.venue }}</span>
+            <span>🗓 {{ ev.startsAt | date:'dd MMM yyyy à HH:mm' }}</span>
+            <span>👤 {{ ev.organizerName }}</span>
+            <span>🎟 {{ ev.capacity }} places</span>
+          </div>
         </div>
-        <h1>{{ ev.title }}</h1>
-        <p class="lead">{{ ev.summary }}</p>
-        <p>{{ ev.description }}</p>
 
-        <dl class="info-grid">
-          <div><dt>Organisateur</dt><dd>{{ ev.organizerName }}</dd></div>
-          <div><dt>Lieu</dt><dd>{{ ev.venue }}</dd></div>
-          <div><dt>Date et heure</dt><dd>{{ ev.startsAt | date:'dd/MM/yyyy HH:mm' }}</dd></div>
-          <div><dt>Tarif de base</dt><dd>{{ ev.price | number:'1.2-2' }} MAD</dd></div>
-          <div><dt>Capacité totale</dt><dd>{{ ev.capacity }} places</dd></div>
-        </dl>
+        <div class="detail-layout">
+          <div class="detail-main">
+            <section class="card">
+              <h2>À propos de cet événement</h2>
+              <p class="desc">{{ ev.description || ev.summary }}</p>
+            </section>
 
-        @if (tiers().length > 0) {
-          <section aria-labelledby="tiers-heading">
-            <h2 id="tiers-heading">Catégories de billets</h2>
-            <div class="grid">
-              @for (t of tiers(); track t.id) {
-                <div class="card">
-                  <strong>{{ t.name }}</strong>
-                  <p>{{ t.price | number:'1.2-2' }} MAD · {{ t.capacity }} places</p>
+            @if (tiers().length > 0) {
+              <section class="card" aria-labelledby="tiers-heading">
+                <h2 id="tiers-heading">Catégories de billets disponibles</h2>
+                <div class="tier-list">
+                  @for (t of tiers(); track t.id) {
+                    <button type="button" class="tier-card" [class.selected]="ticketCategory === t.name"
+                            (click)="ticketCategory = t.name">
+                      <div>
+                        <strong>{{ t.name }}</strong>
+                        <p class="muted">{{ t.capacity }} places dans cette catégorie</p>
+                      </div>
+                      <span class="tier-price">{{ t.price | number:'1.2-2' }} MAD</span>
+                    </button>
+                  }
                 </div>
-              }
-            </div>
-          </section>
-        }
-
-        <section class="card booking-box" aria-labelledby="book-heading">
-          <h2 id="book-heading">Réserver des places</h2>
-          @if (!auth.isAuthenticated()) {
-            <p><a routerLink="/login">Connectez-vous</a> pour réserver cet événement.</p>
-          } @else {
-            @if (bookingError()) {
-              <div class="alert-error" role="alert">{{ bookingError() }}</div>
+              </section>
             }
-            <form (ngSubmit)="book(ev.id)" class="booking-row">
-              <label class="field">
-                <span>Catégorie</span>
-                @if (tiers().length > 0) {
-                  <select [(ngModel)]="ticketCategory" name="ticketCategory" required>
-                    @for (t of tiers(); track t.id) {
-                      <option [value]="t.name">{{ t.name }} ({{ t.price | number:'1.2-2' }} MAD)</option>
-                    }
-                  </select>
-                } @else {
-                  <input type="text" [(ngModel)]="ticketCategory" name="ticketCategory" required />
-                }
-              </label>
-              <label class="field">
-                <span>Quantité</span>
-                <input type="number" [(ngModel)]="quantity" name="quantity" min="1" max="10" required />
-              </label>
-              <button type="submit" class="btn" [disabled]="submitting()">
-                {{ submitting() ? 'Réservation...' : 'Réserver maintenant' }}
-              </button>
-            </form>
-          }
-        </section>
-      </article>
+          </div>
+
+          <aside class="card checkout-card" aria-labelledby="book-heading">
+            <h2 id="book-heading">Réserver vos places</h2>
+            <div class="price-box">
+              <span class="muted">Tarif unitaire</span>
+              <strong>{{ selectedUnitPrice(ev) | number:'1.2-2' }} MAD</strong>
+            </div>
+
+            @if (!auth.isAuthenticated()) {
+              <p class="muted">Connectez-vous pour réserver vos places avec garantie anti-survente.</p>
+              <a routerLink="/login" class="btn full">Se connecter pour réserver</a>
+            } @else {
+              @if (bookingError()) {
+                <div class="alert-error" role="alert">{{ bookingError() }}</div>
+              }
+              <form (ngSubmit)="book(ev.id)" class="checkout-form">
+                <label class="field">
+                  <span>Catégorie</span>
+                  @if (tiers().length > 0) {
+                    <select [(ngModel)]="ticketCategory" name="ticketCategory" required>
+                      @for (t of tiers(); track t.id) {
+                        <option [value]="t.name">{{ t.name }} ({{ t.price | number:'1.2-2' }} MAD)</option>
+                      }
+                    </select>
+                  } @else {
+                    <input type="text" [(ngModel)]="ticketCategory" name="ticketCategory" required />
+                  }
+                </label>
+                <label class="field">
+                  <span>Quantité (max 10)</span>
+                  <input type="number" [(ngModel)]="quantity" name="quantity" min="1" max="10" required />
+                </label>
+                <div class="total-row">
+                  <span>Total estimé</span>
+                  <strong>{{ selectedUnitPrice(ev) * quantity | number:'1.2-2' }} MAD</strong>
+                </div>
+                <button type="submit" class="btn full" [disabled]="submitting()">
+                  {{ submitting() ? 'Réservation en cours...' : 'Confirmer la réservation →' }}
+                </button>
+                <p class="hint muted">Maintien temporaire 15 min · Clé d'idempotence automatique</p>
+              </form>
+            }
+          </aside>
+        </div>
       }
     }
   `,
   styles: [`
-    .detail { display: flex; flex-direction: column; gap: 0.75rem; }
-    .header { display: flex; gap: 0.5rem; }
-    .lead { font-size: 1.05rem; color: var(--muted); }
-    .info-grid { display: grid; gap: 0.75rem; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); background: var(--bg); padding: 1rem; border-radius: 8px; }
-    .info-grid dt { font-size: 0.85rem; color: var(--muted); }
-    .info-grid dd { margin: 0; font-weight: 600; }
-    .booking-box { background: var(--bg); }
-    .booking-row { display: flex; gap: 0.75rem; flex-wrap: wrap; align-items: end; }
+    .back-link { margin: 0 0 1rem; font-weight: 600; }
+    .event-hero {
+      border-radius: 18px; padding: 2rem 2rem 1.75rem; margin-bottom: 1.5rem;
+      background: linear-gradient(135deg, #1e1b4b 0%, #4338ca 60%, #7c3aed 100%);
+      color: #fff; box-shadow: var(--shadow-lg);
+    }
+    .event-hero h1 { color: #fff; margin: 0.6rem 0 0.45rem; font-size: clamp(1.5rem, 2.8vw, 2.2rem); }
+    .hero-lead { color: rgba(255,255,255,0.88); margin: 0 0 1.15rem; font-size: 1.02rem; }
+    .badges { display: flex; gap: 0.5rem; flex-wrap: wrap; }
+    .pill { background: rgba(255,255,255,0.18); color: #fff; padding: 0.25rem 0.7rem; border-radius: 999px; font-size: 0.76rem; font-weight: 700; }
+    .pill-live { background: rgba(16, 185, 129, 0.25); color: #d1fae5; }
+    .hero-meta { display: flex; gap: 1.25rem; flex-wrap: wrap; font-size: 0.92rem; color: rgba(255,255,255,0.92); }
+
+    .detail-layout { display: grid; gap: 1.5rem; grid-template-columns: 1fr 350px; align-items: start; }
+    @media (max-width: 860px) { .detail-layout { grid-template-columns: 1fr; } }
+    .detail-main { display: flex; flex-direction: column; gap: 1.25rem; }
+    .detail-main h2 { margin-top: 0; font-size: 1.15rem; }
+    .desc { white-space: pre-line; margin: 0; color: #334155; }
+
+    .tier-list { display: flex; flex-direction: column; gap: 0.65rem; }
+    .tier-card {
+      display: flex; justify-content: space-between; align-items: center; text-align: left;
+      padding: 0.9rem 1rem; border-radius: 10px; border: 1.5px solid var(--border);
+      background: var(--surface-soft); cursor: pointer; font: inherit; transition: border-color 0.15s ease, background 0.15s ease;
+    }
+    .tier-card p { margin: 0.15rem 0 0; font-size: 0.84rem; }
+    .tier-card.selected { border-color: var(--primary); background: #eef2ff; }
+    .tier-price { font-weight: 800; color: var(--primary); font-size: 1rem; }
+
+    .checkout-card { position: sticky; top: 84px; box-shadow: var(--shadow-md); }
+    .checkout-card h2 { margin-top: 0; font-size: 1.15rem; }
+    .price-box { display: flex; justify-content: space-between; align-items: baseline; padding-bottom: 0.85rem; margin-bottom: 0.95rem; border-bottom: 1px solid var(--border); }
+    .price-box strong { font-size: 1.35rem; color: var(--primary); }
+    .checkout-form { display: flex; flex-direction: column; gap: 0.85rem; }
+    .total-row { display: flex; justify-content: space-between; align-items: center; background: var(--surface-soft); padding: 0.75rem 0.9rem; border-radius: 10px; font-size: 0.98rem; }
+    .total-row strong { font-size: 1.15rem; color: var(--text); }
+    .full { width: 100%; }
+    .hint { font-size: 0.78rem; text-align: center; margin: 0; }
   `],
 })
 export class EventDetailComponent implements OnInit {
@@ -145,6 +196,11 @@ export class EventDetailComponent implements OnInit {
         this.loading.set(false);
       },
     });
+  }
+
+  selectedUnitPrice(ev: EventSummary): number {
+    const match = this.tiers().find((t) => t.name === this.ticketCategory);
+    return match ? match.price : ev.price;
   }
 
   book(eventId: number): void {

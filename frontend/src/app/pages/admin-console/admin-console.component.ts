@@ -101,17 +101,18 @@ import { AuthService } from '../../services/auth.service';
     </section>
   `,
   styles: [`
-    .kpi-section, .create-box { margin-bottom: 1.25rem; }
-    .kpi-grid { display: grid; gap: 0.75rem; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); }
-    .kpi { background: var(--bg); padding: 0.85rem; border-radius: 8px; display: flex; flex-direction: column; }
-    .kpi span { font-size: 0.82rem; color: var(--muted); }
-    .kpi strong { font-size: 1.25rem; }
-    .create-grid { display: grid; gap: 0.75rem; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); }
+    .kpi-section, .create-box { margin-bottom: 1.35rem; }
+    .kpi-grid { display: grid; gap: 0.9rem; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); }
+    .kpi { background: var(--surface-soft); padding: 1rem 1.1rem; border-radius: 12px; border: 1px solid var(--border); border-left: 4px solid var(--primary); display: flex; flex-direction: column; gap: 0.25rem; }
+    .kpi span { font-size: 0.82rem; font-weight: 600; color: var(--muted); }
+    .kpi strong { font-size: 1.45rem; color: var(--text); }
+    .create-grid { display: grid; gap: 0.85rem; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); }
     .full { grid-column: 1 / -1; }
     .table-wrap { overflow-x: auto; }
     table { width: 100%; border-collapse: collapse; }
-    th, td { text-align: left; padding: 0.6rem; border-bottom: 1px solid var(--border); }
-    .actions { display: flex; gap: 0.4rem; flex-wrap: wrap; }
+    th { font-size: 0.82rem; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); background: var(--surface-soft); }
+    th, td { text-align: left; padding: 0.75rem 0.65rem; border-bottom: 1px solid var(--border); }
+    .actions { display: flex; gap: 0.45rem; flex-wrap: wrap; }
   `],
 })
 export class AdminConsoleComponent implements OnInit {

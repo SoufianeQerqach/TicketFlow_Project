@@ -58,18 +58,22 @@ import { AuthService } from '../../services/auth.service';
         } @else {
           <div class="grid">
             @for (t of tickets(); track t.id) {
-              <article class="card">
+              <article class="card ticket-pass">
                 <div class="row">
-                  <strong>Billet #{{ t.id }}</strong>
+                  <span class="ticket-id">🎟 Billet #{{ t.id }}</span>
                   <span class="badge" [class.badge-success]="t.status === 'ISSUED'"
                         [class.badge-warn]="t.status === 'USED'"
                         [class.badge-danger]="t.status === 'VOID'">
                     {{ t.status }}
                   </span>
                 </div>
-                <p><strong>{{ t.eventTitle }}</strong> ({{ t.ticketCategory }})</p>
-                <p>Code de contrôle : <code>{{ t.code }}</code></p>
-                <p class="muted">Commande #{{ t.bookingId }} · Émis le {{ t.issuedAt | date:'dd/MM/yyyy HH:mm' }}</p>
+                <h3 class="ticket-title">{{ t.eventTitle }}</h3>
+                <p class="muted">{{ t.ticketCategory }} · Commande #{{ t.bookingId }}</p>
+                <div class="code-box">
+                  <span class="code-label">CODE DE CONTRÔLE</span>
+                  <code>{{ t.code }}</code>
+                </div>
+                <p class="muted issued-at">Émis le {{ t.issuedAt | date:'dd MMM yyyy à HH:mm' }}</p>
               </article>
             }
           </div>
@@ -81,6 +85,13 @@ import { AuthService } from '../../services/auth.service';
     .prefs-box { margin-bottom: 1.25rem; }
     .prefs-row { display: flex; gap: 1.25rem; align-items: center; flex-wrap: wrap; }
     .row { display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.5rem; }
+    .ticket-pass { border-top: 4px solid var(--primary); display: flex; flex-direction: column; gap: 0.35rem; }
+    .ticket-id { font-weight: 700; font-size: 0.9rem; color: var(--primary); }
+    .ticket-title { margin: 0.15rem 0 0; font-size: 1.1rem; }
+    .code-box { margin: 0.5rem 0; padding: 0.7rem; border: 1.5px dashed var(--border); border-radius: 10px; background: var(--surface-soft); display: flex; flex-direction: column; gap: 0.25rem; align-items: center; }
+    .code-label { font-size: 0.7rem; font-weight: 700; letter-spacing: 0.08em; color: var(--muted); }
+    .code-box code { font-size: 0.98rem; font-weight: 700; background: transparent; color: var(--text); }
+    .issued-at { font-size: 0.8rem; margin: 0; }
   `],
 })
 export class MyTicketsComponent implements OnInit {
