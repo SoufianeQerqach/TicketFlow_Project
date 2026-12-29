@@ -24,6 +24,7 @@ public class SecurityConfig {
                         .pathMatchers("/actuator/health", "/actuator/info").permitAll()
                         .pathMatchers(HttpMethod.GET, "/api/v1/events", "/api/v1/events/**").permitAll()
                         .pathMatchers(HttpMethod.GET, "/api/v1/tickets/verify/**").permitAll()
+                        .pathMatchers(HttpMethod.POST, "/api/v1/customers/register").permitAll()
                         .pathMatchers(HttpMethod.POST, "/webhooks/telegram").permitAll()
                         .pathMatchers("/api/v1/assistant/**").permitAll()
                         .pathMatchers("/api/v1/admin/audit/**", "/api/v1/admin/bookings/audit/**",

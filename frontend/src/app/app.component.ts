@@ -46,6 +46,7 @@ import { AuthService } from './services/auth.service';
             </div>
             <button type="button" class="btn btn-secondary btn-sm" (click)="logout()">Déconnexion</button>
           } @else {
+            <a routerLink="/register" routerLinkActive="active" class="btn btn-secondary btn-sm">Créer un compte</a>
             <a routerLink="/login" routerLinkActive="active" class="btn btn-sm">Connexion</a>
           }
         </div>

@@ -151,4 +151,15 @@ export class TicketFlowApiService {
   resetAssistantContext(sessionId: string): Observable<void> {
     return this.http.delete<void>(`${this.base}/assistant/context/${encodeURIComponent(sessionId)}`);
   }
+
+  register(payload: {
+    username: string;
+    firstName: string;
+    lastName: string;
+    email: string;
+    phone?: string;
+    password: string;
+  }): Observable<CustomerProfile> {
+    return this.http.post<CustomerProfile>(`${this.base}/customers/register`, payload);
+  }
 }
