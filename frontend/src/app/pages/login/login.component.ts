@@ -1,7 +1,8 @@
 import { CommonModule } from '@angular/common';
-import { Component, inject, signal } from '@angular/core';
+import { Component, OnInit, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { Router } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
+import { environment } from '../../../environments/environment';
 import { AuthService } from '../../services/auth.service';
 
 @Component({
@@ -26,6 +27,12 @@ import { AuthService } from '../../services/auth.service';
           </div>
         </div>
 
+        @if (registeredSuccess()) {
+          <div class="alert-success" role="status">
+            ✅ Compte créé avec succès dans Keycloak ! Connectez-vous maintenant avec vos nouveaux identifiants.
+          </div>
+        }
+
         @if (error()) {
           <div class="alert-error" role="alert">{{ error() }}</div>
         }
@@ -43,6 +50,13 @@ import { AuthService } from '../../services/auth.service';
             {{ loading() ? 'Authentification...' : 'Se connecter →' }}
           </button>
         </form>
+
+        <div class="register-box">
+          <span class="muted">Pas encore de compte TicketFlow ?</span>
+          <button type="button" class="btn btn-secondary full" (click)="goToRegister()">
+            ✨ Créer un compte client (Keycloak)
+          </button>
+        </div>
       </div>
     </section>
   `,
@@ -62,20 +76,60 @@ import { AuthService } from '../../services/auth.service';
     .chip:hover { border-color: var(--primary); background: #eef2ff; color: var(--primary); }
     .form-stack { display: flex; flex-direction: column; gap: 0.95rem; }
     .full { width: 100%; padding: 0.72rem; }
+    .register-box {
+      margin-top: 1.35rem; padding-top: 1.15rem; border-top: 1px solid var(--border);
+      display: flex; flex-direction: column; gap: 0.6rem; text-align: center; font-size: 0.88rem;
+    }
   `],
 })
-export class LoginComponent {
+export class LoginComponent implements OnInit {
   private readonly auth = inject(AuthService);
   private readonly router = inject(Router);
+  private readonly route = inject(ActivatedRoute);
 
   username = 'client';
   password = '';
   readonly loading = signal(false);
   readonly error = signal<string | null>(null);
+  readonly registeredSuccess = signal(false);
+
+  ngOnInit(): void {
+    const qp = this.route.snapshot.queryParamMap;
+    if (qp.get('registered') === '1' || qp.has('code')) {
+      this.registeredSuccess.set(true);
+      this.username = '';
+    }
+  }
 
   fillDemo(user: string, pass: string): void {
     this.username = user;
     this.password = pass;
+  }
+
+  async goToRegister(): Promise<void> {
+    const registerBase = environment.keycloakTokenUrl.replace(/\/token$/, '/registrations');
+    const redirectUri = `${window.location.origin}/login?registered=1`;
+    const params = new URLSearchParams({
+      client_id: 'ticketflow-web',
+      response_type: 'code',
+      scope: 'openid',
+      redirect_uri: redirectUri,
+    });
+    if (window.crypto?.subtle) {
+      const verifierBytes = new Uint8Array(32);
+      window.crypto.getRandomValues(verifierBytes);
+      const verifier = this.toBase64Url(verifierBytes);
+      const digest = await window.crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier));
+      params.set('code_challenge', this.toBase64Url(new Uint8Array(digest)));
+      params.set('code_challenge_method', 'S256');
+    }
+    window.location.href = `${registerBase}?${params.toString()}`;
+  }
+
+  private toBase64Url(bytes: Uint8Array): string {
+    let binary = '';
+    for (const b of bytes) binary += String.fromCharCode(b);
+    return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
   }
 
   async submit(): Promise<void> {
