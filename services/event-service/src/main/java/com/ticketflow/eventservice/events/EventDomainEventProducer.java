@@ -70,6 +70,8 @@ public class EventDomainEventProducer {
                     });
         } catch (JacksonException e) {
             log.error("Failed to serialize {} for {}", eventType, aggregateId, e);
+        } catch (RuntimeException e) {
+            log.warn("Kafka unavailable while publishing {} for {}: {}", eventType, aggregateId, e.getMessage());
         }
     }
 }

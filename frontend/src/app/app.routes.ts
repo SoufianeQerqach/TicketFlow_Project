@@ -1,4 +1,5 @@
 import { Routes } from '@angular/router';
+import { authGuard, organizerGuard } from './guards/auth.guard';
 import { AdminConsoleComponent } from './pages/admin-console/admin-console.component';
 import { AssistantComponent } from './pages/assistant/assistant.component';
 import { CatalogComponent } from './pages/catalog/catalog.component';
@@ -12,8 +13,8 @@ export const routes: Routes = [
   { path: 'events/:id', component: EventDetailComponent },
   { path: 'assistant', component: AssistantComponent },
   { path: 'login', component: LoginComponent },
-  { path: 'me/bookings', component: MyBookingsComponent },
-  { path: 'me/tickets', component: MyTicketsComponent },
-  { path: 'admin', component: AdminConsoleComponent },
+  { path: 'me/bookings', component: MyBookingsComponent, canActivate: [authGuard] },
+  { path: 'me/tickets', component: MyTicketsComponent, canActivate: [authGuard] },
+  { path: 'admin', component: AdminConsoleComponent, canActivate: [organizerGuard] },
   { path: '**', redirectTo: '' },
 ];

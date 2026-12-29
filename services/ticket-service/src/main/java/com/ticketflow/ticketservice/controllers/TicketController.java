@@ -3,7 +3,10 @@ package com.ticketflow.ticketservice.controllers;
 import com.ticketflow.ticketservice.dto.PageResponse;
 import com.ticketflow.ticketservice.dto.TicketResponse;
 import com.ticketflow.ticketservice.dto.TicketVerification;
+import com.ticketflow.ticketservice.entities.Ticket;
 import com.ticketflow.ticketservice.service.TicketService;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -31,8 +34,16 @@ public class TicketController {
     }
 
     @GetMapping("/{id}")
-    public TicketResponse get(@PathVariable Long id) {
-        return TicketResponse.from(service.get(id));
+    public TicketResponse get(@PathVariable Long id, Authentication auth) {
+        Ticket ticket = service.get(id);
+        if (auth != null) {
+            boolean isStaff = auth.getAuthorities().stream().anyMatch(a ->
+                    "ROLE_ADMIN".equals(a.getAuthority()) || "ROLE_ORGANIZER".equals(a.getAuthority()));
+            if (!isStaff && ticket.getCustomerSub() != null && !ticket.getCustomerSub().equals(auth.getName())) {
+                throw new AccessDeniedException("Cannot access another customer's ticket");
+            }
+        }
+        return TicketResponse.from(ticket);
     }
 
     /** Status check of a control code (no personal data in the answer). */

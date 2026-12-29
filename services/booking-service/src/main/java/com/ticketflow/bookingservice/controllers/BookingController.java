@@ -3,11 +3,14 @@ package com.ticketflow.bookingservice.controllers;
 import com.ticketflow.bookingservice.dto.BookingRequest;
 import com.ticketflow.bookingservice.dto.BookingResponse;
 import com.ticketflow.bookingservice.dto.PageResponse;
+import com.ticketflow.bookingservice.entities.Booking;
 import com.ticketflow.bookingservice.entities.BookingStatus;
 import com.ticketflow.bookingservice.service.BookingService;
 import jakarta.validation.Valid;
 import java.net.URI;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -59,8 +62,10 @@ public class BookingController {
     }
 
     @GetMapping("/{id}")
-    public BookingResponse get(@PathVariable Long id) {
-        return BookingResponse.from(service.get(id));
+    public BookingResponse get(@PathVariable Long id, Authentication auth) {
+        Booking booking = service.get(id);
+        assertOwnerOrAdmin(booking, auth);
+        return BookingResponse.from(booking);
     }
 
     @PostMapping("/{id}/confirm")
@@ -73,7 +78,18 @@ public class BookingController {
     @PostMapping("/{id}/cancel")
     public BookingResponse cancel(
             @PathVariable Long id,
+            Authentication auth,
             @RequestHeader(name = "X-Correlation-Id", required = false) String correlationId) {
+        assertOwnerOrAdmin(service.get(id), auth);
         return BookingResponse.from(service.cancel(id, correlationId));
+    }
+
+    private static void assertOwnerOrAdmin(Booking booking, Authentication auth) {
+        if (auth == null) return;
+        boolean isAdmin = auth.getAuthorities().stream()
+                .anyMatch(a -> "ROLE_ADMIN".equals(a.getAuthority()));
+        if (!isAdmin && booking.getCustomerSub() != null && !booking.getCustomerSub().equals(auth.getName())) {
+            throw new AccessDeniedException("Cannot access or modify another customer's booking");
+        }
     }
 }

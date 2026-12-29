@@ -14,6 +14,9 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -105,6 +108,7 @@ public class EventService {
 
     public Event update(Long id, EventRequest request, String correlationId) {
         Event event = getForAdmin(id);
+        assertCanManage(event);
         event.update(
                 request.title(),
                 request.summary(),
@@ -125,6 +129,7 @@ public class EventService {
 
     public Event publish(Long id, String correlationId) {
         Event event = getForAdmin(id);
+        assertCanManage(event);
         event.publish();
         if (eventProducer != null) {
             eventProducer.sendEventPublished(event, correlationId);
@@ -139,6 +144,7 @@ public class EventService {
 
     public Event close(Long id, String correlationId) {
         Event event = getForAdmin(id);
+        assertCanManage(event);
         event.close();
         if (eventProducer != null) {
             eventProducer.sendEventClosed(event, correlationId);
@@ -153,9 +159,26 @@ public class EventService {
 
     public Event archive(Long id, String correlationId) {
         Event event = getForAdmin(id);
+        assertCanManage(event);
         event.archive();
         audit("ARCHIVE_EVENT", event.getId(), correlationId);
         return event;
+    }
+
+    /** Enforces organizer ownership (FR-004, FR-006): ADMIN can manage any event; ORGANIZER only their own. */
+    private void assertCanManage(Event event) {
+        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
+        if (auth == null || !auth.isAuthenticated()) {
+            return;
+        }
+        boolean isAdmin = auth.getAuthorities().stream()
+                .anyMatch(a -> "ROLE_ADMIN".equals(a.getAuthority()));
+        if (isAdmin) {
+            return;
+        }
+        if (event.getOwnerSub() != null && !event.getOwnerSub().equals(auth.getName())) {
+            throw new AccessDeniedException("Organizer cannot modify another organizer's event");
+        }
     }
 
     private void audit(String action, Long eventId, String correlationId) {

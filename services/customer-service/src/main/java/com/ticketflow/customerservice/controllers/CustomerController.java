@@ -4,10 +4,13 @@ import com.ticketflow.customerservice.dto.CustomerRequest;
 import com.ticketflow.customerservice.dto.CustomerResponse;
 import com.ticketflow.customerservice.dto.NotificationPreferencesRequest;
 import com.ticketflow.customerservice.dto.PageResponse;
+import com.ticketflow.customerservice.entities.Customer;
 import com.ticketflow.customerservice.service.CustomerService;
 import jakarta.validation.Valid;
 import java.net.URI;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -38,8 +41,10 @@ public class CustomerController {
     }
 
     @GetMapping("/{id}")
-    public CustomerResponse get(@PathVariable Long id) {
-        return CustomerResponse.from(service.get(id));
+    public CustomerResponse get(@PathVariable Long id, Authentication auth) {
+        Customer customer = service.get(id);
+        assertOwnerOrAdmin(customer, auth);
+        return CustomerResponse.from(customer);
     }
 
     @GetMapping
@@ -51,20 +56,33 @@ public class CustomerController {
     }
 
     @PutMapping("/{id}")
-    public CustomerResponse update(@PathVariable Long id, @Valid @RequestBody CustomerRequest request) {
+    public CustomerResponse update(@PathVariable Long id, @Valid @RequestBody CustomerRequest request, Authentication auth) {
+        assertOwnerOrAdmin(service.get(id), auth);
         return CustomerResponse.from(service.update(id, request));
     }
 
     @PutMapping("/{id}/preferences")
     public CustomerResponse updatePreferences(
             @PathVariable Long id,
-            @Valid @RequestBody NotificationPreferencesRequest request) {
+            @Valid @RequestBody NotificationPreferencesRequest request,
+            Authentication auth) {
+        assertOwnerOrAdmin(service.get(id), auth);
         return CustomerResponse.from(service.updatePreferences(id, request));
     }
 
     @PostMapping("/{id}/close")
-    public CustomerResponse closeAccount(@PathVariable Long id) {
+    public CustomerResponse closeAccount(@PathVariable Long id, Authentication auth) {
+        assertOwnerOrAdmin(service.get(id), auth);
         return CustomerResponse.from(service.closeAccount(id));
+    }
+
+    private static void assertOwnerOrAdmin(Customer customer, Authentication auth) {
+        if (auth == null) return;
+        boolean isAdmin = auth.getAuthorities().stream()
+                .anyMatch(a -> "ROLE_ADMIN".equals(a.getAuthority()));
+        if (!isAdmin && customer.getExternalId() != null && !customer.getExternalId().equals(auth.getName())) {
+            throw new AccessDeniedException("Cannot access or modify another customer's account");
+        }
     }
 
     @DeleteMapping("/{id}")
