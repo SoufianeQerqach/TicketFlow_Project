@@ -40,9 +40,9 @@ import { AuthService } from '../../services/auth.service';
           </div>
 
           <label class="field">
-            <span>Nom d'utilisateur</span>
+            <span>Nom d'utilisateur <small class="muted">(sans espaces, ex. yahia.hantouli)</small></span>
             <input type="text" [(ngModel)]="username" name="username" required minlength="3"
-                   placeholder="ex. yahia.client" autocomplete="username" />
+                   placeholder="ex. yahia.hantouli" autocomplete="username" />
           </label>
 
           <label class="field">
@@ -117,6 +117,19 @@ export class RegisterComponent {
     this.error.set(null);
     this.success.set(null);
 
+    if (!this.firstName.trim() || !this.lastName.trim()) {
+      this.error.set('Le prénom et le nom sont obligatoires.');
+      return;
+    }
+    const cleanUser = this.username.trim();
+    if (!/^[a-zA-Z0-9._-]{3,50}$/.test(cleanUser)) {
+      this.error.set("Le nom d'utilisateur doit contenir entre 3 et 50 caractères sans espaces (lettres, chiffres, '.', '_' ou '-').");
+      return;
+    }
+    if (!this.email.trim() || !this.email.includes('@')) {
+      this.error.set("Veuillez saisir une adresse email valide.");
+      return;
+    }
     if (this.password.length < 6) {
       this.error.set('Le mot de passe doit contenir au moins 6 caractères.');
       return;
