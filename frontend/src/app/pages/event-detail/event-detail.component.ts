@@ -213,9 +213,9 @@ export class EventDetailComponent implements OnInit {
         idempotencyKey
       )
       .subscribe({
-        next: () => {
+        next: (created) => {
           this.submitting.set(false);
-          this.router.navigateByUrl('/me/bookings');
+          this.router.navigate(['/me/pay', created.id]);
         },
         error: () => {
           this.bookingError.set('Réservation impossible (capacité insuffisante ou session expirée).');

@@ -61,6 +61,10 @@ export class TicketFlowApiService {
     return this.http.post<Booking>(`${this.base}/bookings`, payload, { headers });
   }
 
+  getBooking(id: number): Observable<Booking> {
+    return this.http.get<Booking>(`${this.base}/bookings/${id}`);
+  }
+
   getMyBookings(page = 0, size = 20): Observable<PageResponse<Booking>> {
     const params = new HttpParams().set('page', String(page)).set('size', String(size));
     return this.http.get<PageResponse<Booking>>(`${this.base}/me/bookings`, { params });
@@ -68,6 +72,15 @@ export class TicketFlowApiService {
 
   cancelBooking(id: number): Observable<Booking> {
     return this.http.post<Booking>(`${this.base}/bookings/${id}/cancel`, {});
+  }
+
+  listAllPayments(page = 0, size = 20): Observable<PageResponse<PaymentAttempt>> {
+    const params = new HttpParams().set('page', String(page)).set('size', String(size));
+    return this.http.get<PageResponse<PaymentAttempt>>(`${this.base}/payments`, { params });
+  }
+
+  refundPayment(paymentId: number): Observable<PaymentAttempt> {
+    return this.http.post<PaymentAttempt>(`${this.base}/payments/${paymentId}/refund`, {});
   }
 
   getPaymentByBooking(bookingId: number): Observable<PaymentAttempt> {

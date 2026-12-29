@@ -7,6 +7,7 @@ import { EventDetailComponent } from './pages/event-detail/event-detail.componen
 import { LoginComponent } from './pages/login/login.component';
 import { MyBookingsComponent } from './pages/my-bookings/my-bookings.component';
 import { MyTicketsComponent } from './pages/my-tickets/my-tickets.component';
+import { PaymentComponent } from './pages/payment/payment.component';
 
 export const routes: Routes = [
   { path: '', component: CatalogComponent },
@@ -14,6 +15,7 @@ export const routes: Routes = [
   { path: 'assistant', component: AssistantComponent },
   { path: 'login', component: LoginComponent },
   { path: 'me/bookings', component: MyBookingsComponent, canActivate: [authGuard] },
+  { path: 'me/pay/:bookingId', component: PaymentComponent, canActivate: [authGuard] },
   { path: 'me/tickets', component: MyTicketsComponent, canActivate: [authGuard] },
   { path: 'admin', component: AdminConsoleComponent, canActivate: [organizerGuard] },
   { path: '**', redirectTo: '' },

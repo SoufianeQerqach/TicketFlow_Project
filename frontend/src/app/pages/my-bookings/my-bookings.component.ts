@@ -51,12 +51,10 @@ import { AuthService } from '../../services/auth.service';
 
                 <div class="actions">
                   @if (b.status === 'PENDING') {
-                    @if (paymentsByBooking()[b.id]; as pay) {
-                      <button type="button" class="btn" (click)="simulate(pay.id, 'SUCCESS')">Payer (Démo SUCCESS)</button>
-                      <button type="button" class="btn btn-secondary" (click)="simulate(pay.id, 'FAILURE')">Simuler Échec</button>
-                    } @else {
-                      <span class="muted">Initialisation du paiement...</span>
-                    }
+                    <a class="btn" [routerLink]="['/me/pay', b.id]">💳 Procéder au paiement →</a>
+                  }
+                  @if (b.status === 'CONFIRMED') {
+                    <a class="btn btn-secondary" routerLink="/me/tickets">🎟 Voir mes billets</a>
                   }
                   @if (b.status === 'PENDING' || b.status === 'CONFIRMED') {
                     <button type="button" class="btn btn-danger" (click)="cancel(b.id)">Annuler</button>

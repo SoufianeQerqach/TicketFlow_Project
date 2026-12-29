@@ -2,7 +2,7 @@ import { CommonModule } from '@angular/common';
 import { Component, OnInit, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
-import { EventCreatePayload, EventSummary, SalesSummaryReport } from '../../models/ticketflow.models';
+import { EventCreatePayload, EventSummary, PaymentAttempt, SalesSummaryReport } from '../../models/ticketflow.models';
 import { TicketFlowApiService } from '../../services/api.service';
 import { AuthService } from '../../services/auth.service';
 
@@ -62,6 +62,36 @@ import { AuthService } from '../../services/auth.service';
           </form>
         </section>
 
+        @if (auth.hasRole('ADMIN') && payments().length > 0) {
+          <section class="card kpi-section" aria-labelledby="pay-admin-title">
+            <h2 id="pay-admin-title">Suivi des paiements & remboursements (FR-009, FR-012)</h2>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr><th>ID</th><th>Réservation</th><th>Montant</th><th>Statut</th><th>Action</th></tr>
+                </thead>
+                <tbody>
+                  @for (p of payments(); track p.id) {
+                    <tr>
+                      <td>#{{ p.id }}</td>
+                      <td>#{{ p.bookingId }}</td>
+                      <td>{{ p.amount | number:'1.2-2' }} {{ p.currency }}</td>
+                      <td><span class="badge" [class.badge-success]="p.status === 'SUCCEEDED'" [class.badge-warn]="p.status === 'PENDING'" [class.badge-danger]="p.status === 'FAILED' || p.status === 'REFUNDED'">{{ p.status }}</span></td>
+                      <td>
+                        @if (p.status === 'SUCCEEDED') {
+                          <button type="button" class="btn btn-danger" (click)="refund(p.id)">Rembourser</button>
+                        } @else {
+                          <span class="muted">—</span>
+                        }
+                      </td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          </section>
+        }
+
         <section class="card" aria-labelledby="list-title">
           <h2 id="list-title">Gestion du cycle de vie des événements</h2>
           @if (loading()) {
@@ -120,6 +150,7 @@ export class AdminConsoleComponent implements OnInit {
   private readonly api = inject(TicketFlowApiService);
 
   readonly events = signal<EventSummary[]>([]);
+  readonly payments = signal<PaymentAttempt[]>([]);
   readonly summary = signal<SalesSummaryReport | null>(null);
   readonly loading = signal(false);
   readonly message = signal<string | null>(null);
@@ -147,7 +178,25 @@ export class AdminConsoleComponent implements OnInit {
         next: (rep) => this.summary.set(rep),
         error: () => {},
       });
+      this.loadPayments();
     }
+  }
+
+  loadPayments(): void {
+    this.api.listAllPayments().subscribe({
+      next: (res) => this.payments.set(res.content),
+      error: () => {},
+    });
+  }
+
+  refund(paymentId: number): void {
+    this.api.refundPayment(paymentId).subscribe({
+      next: () => {
+        this.message.set(`Paiement #${paymentId} remboursé (FR-012).`);
+        this.loadPayments();
+      },
+      error: () => this.error.set(`Impossible de rembourser le paiement #${paymentId}.`),
+    });
   }
 
   loadEvents(): void {
